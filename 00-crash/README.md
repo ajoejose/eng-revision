@@ -10,7 +10,7 @@ For when an interview is close. Pick a path by the time you have left.
 
 Every path uses the same material:
 - **Crash book** — every page's 2-minute box as a quiz, generated for your path and role:
-  `python3 tools/build_crash.py --path 72h --role kernel` → `00-crash/crash-book-72h.md`
+  `python3 tools/build_crash.py --path 72h --role kernel` → `00-crash/crash-book-72h-kernel.md`
   Roles: `compiler`, `kernel`, `runtime` (omit for all).
 - **[numbers.md](numbers.md)** — formulas and figures to memorise.
 - **[napkin-math.md](napkin-math.md)** — estimation drills with worked answers.

@@ -73,7 +73,7 @@ def main() -> None:
     if missing:
         out += ["## Not written yet", ""] + [f"- [{p.title}](../{p.rel})" for p, _, _ in missing]
 
-    dest = ROOT / (a.out or f"00-crash/crash-book-{a.path}.md")
+    dest = ROOT / (a.out or f"00-crash/crash-book-{a.path}" + (f"-{a.role}" if a.role else "") + ".md")
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text("\n".join(out) + "\n")
     print(f"{dest.relative_to(ROOT)}: {len(ready)} ready, {len(missing)} missing")
