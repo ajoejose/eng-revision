@@ -29,7 +29,7 @@ last_verified: null   # for industry facts
 
 1. *How do you find what overwrites a variable?* — Set a watchpoint (watch var, or watch -l *(int*)addr) and continue; gdb stops at the instruction that writes it.
 2. *A multithreaded program hangs. What do you do in gdb?* — Attach or interrupt, then thread apply all bt to see each thread's stack; look for threads waiting on locks held by each other.
-3. *Why do variables show <optimized out>?* — At -O2 the value lives only in registers or was eliminated; build with -Og or -O0, or inspect registers and assembly.
+3. *Why do variables show `<optimized out>`?* — At -O2 the value lives only in registers or was eliminated; build with -Og or -O0, or inspect registers and assembly.
 
 </details>
 <!-- p0:end -->

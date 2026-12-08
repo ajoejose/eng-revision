@@ -3,7 +3,7 @@ title: "Scratchpads vs caches"
 tier: brief
 crash: 4w
 roles: [all]
-status: stub          # stub → p0 → draft → reviewed
+status: p0            # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -16,16 +16,17 @@ last_verified: null   # for industry facts
 ## ⚡ 2-minute version
 <!-- p0:start -->
 **TL;DR**
-- TODO
-
-**Must-know numbers and formulas**
-- TODO (delete if none)
+- **Caches** are hardware-managed: they decide what to keep using addresses and replacement policies; easy to program, less predictable.
+- **Scratchpads** are software-managed SRAM: the program or compiler explicitly moves data in and out (DMA); predictable and efficient, harder to program.
+- GPUs have both (shared memory + L1/L2); TPUs and AIE rely mostly on scratchpads.
+- Scratchpads avoid tag storage and coherence overhead and allow perfect double buffering.
+- The compiler's job on scratchpad machines: choose tiles, allocate buffers, schedule DMA.
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
-1. *TODO question?* — TODO answer
-2. *TODO question?* — TODO answer
-3. *TODO question?* — TODO answer
+1. *Why do accelerators prefer scratchpads?* — Predictable latency, no tag or coherence overhead, and explicit control to overlap data movement with compute for known access patterns.
+2. *Downside of scratchpads?* — Software must manage every transfer and allocation; mistakes cause stalls or wrong data, and irregular access is hard.
+3. *What is GPU shared memory in these terms?* — A software-managed scratchpad per SM, alongside hardware-managed L1/L2 caches.
 
 </details>
 <!-- p0:end -->
@@ -53,7 +54,11 @@ TODO (one comparison table)
 TODO
 
 ## Recall
-- Q:: TODO ;; A:: TODO
+- Q:: Who decides what's in a cache? ;; A:: Hardware.
+- Q:: Who decides what's in a scratchpad? ;; A:: Software (programmer or compiler).
+- Q:: How is data moved into a scratchpad? ;; A:: Explicit loads or DMA.
+- Q:: Which needs tag storage? ;; A:: Caches.
+- Q:: AIE's on-tile memory is a? ;; A:: Scratchpad.
 
 ## You can now…
 - [ ] TODO

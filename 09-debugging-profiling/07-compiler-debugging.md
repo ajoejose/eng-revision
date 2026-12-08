@@ -52,7 +52,7 @@ TODO (one comparison table)
 TODO
 
 ## Recall
-- Q:: LLVM flag to show debug output from one pass? ;; A:: -debug-only=<pass-name> (needs an assertions build).
+- Q:: LLVM flag to show debug output from one pass? ;; A:: `-debug-only=<pass-name>` (needs an assertions build).
 - Q:: MLIR flag to print IR after every pass? ;; A:: --mlir-print-ir-after-all.
 - Q:: Tool to reduce a failing LLVM IR file? ;; A:: llvm-reduce.
 - Q:: Print an MLIR op from gdb? ;; A:: call op->dump().
