@@ -3,7 +3,7 @@ title: "AI Engine architecture"
 tier: core
 crash: 72h
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # AI Engine architecture
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** AIE vs AIE-ML/AIE2: VLIW vector core, local memory (32 vs 64 KB), locks (binary vs counting semaphores), streams, cascade, memory tiles (AIE-ML and later), shim tiles
+> **Prereqs:** [ILP and VLIW](../02-computer-architecture/04-ilp-ooo-vliw.md), [I/O, interrupts and DMA](../02-computer-architecture/11-io-interrupts-dma.md), [scratchpads vs caches](07-scratchpads-vs-caches.md), [dataflow taxonomy](02-dataflow-taxonomy.md) · **Home of:** AI Engine architecture · **Used by:** [XDNA](05-xdna-npu.md), [AIE programming](../12-parallel-programming/07-aie-programming.md), [MLIR-AIE](../14-mlir-ml-compilers/09-mlir-aie-iron-air.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -38,22 +38,83 @@ last_verified: null   # for industry facts
 ---
 
 ## Why it exists
-TODO
+
+The AI Engine is AMD's spatial compute array, used in Versal devices and, in its AIE-ML form, in the XDNA NPU in Ryzen AI. It reaches high performance per watt by removing what CPUs and GPUs use to hide latency (caches, out-of-order execution, warp switching) and putting the responsibility on the compiler and programmer: explicit data movement, explicit synchronisation, and statically scheduled VLIW code. Knowing it well, and being able to compare it with GPUs and TPUs, is your strongest differentiator.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+
+A grid of small workshops, each with one highly skilled worker who can do several things per tick (VLIW), a small private storeroom (local memory), a delivery robot (DMA), and doors to the neighbouring workshops. There's no central warehouse manager: the factory plan (the compiler) decides in advance who works on what, which goods travel where, and when.
+
+```
+          col 0        col 1        col 2      …
+ row 3  [ tile ]─────[ tile ]─────[ tile ]       compute tiles: VLIW SIMD core,
+ row 2  [ tile ]─────[ tile ]─────[ tile ]       program memory, local data memory,
+ row 1  [ tile ]─────[ tile ]─────[ tile ]       DMA, locks, stream switch
+ row 0  [ mem  ]     [ mem  ]     [ mem  ]       memory tiles (AIE-ML and later)
+ shim   [ shim ]     [ shim ]     [ shim ]       interface to NoC / DDR / PL
+           │ streams (AXI-Stream switch network), neighbour memory sharing,
+           │ cascade links between adjacent cores
+```
+
+**Where the analogy breaks:** workshops can also read their neighbours' storerooms directly, and accumulators can be passed straight to the next worker over the cascade, which has no real-factory equivalent.
 
 ## Core concepts
-TODO
+
+### 1. The compute tile
+- **VLIW SIMD processor:** each instruction bundles several operations (loads, stores, vector multiply-accumulate, scalar ops), scheduled by the compiler.
+- **Vector and matrix units:** wide SIMD with large accumulator registers; AIE-ML focuses on int8/int4/bf16 matrix multiplication (verify the exact data types and FP32 support per generation).
+- **Program memory** (16 KB, verify) and **local data memory**: 32 KB on first-generation AIE, 64 KB on AIE-ML, split into banks.
+- **DMA** for moving data between memory and streams, and **locks** for synchronisation.
+
+### 2. Moving data
+- **Neighbour shared memory:** a core can directly access the data memory of adjacent tiles, so a producer can write a buffer that a neighbour reads with no copy.
+- **Stream switch network:** AXI-Stream connections routed between tiles (circuit-switched, or packet-switched to share links), configured at compile time.
+- **Cascade:** a direct path passing accumulators from one core to the next, for splitting long reductions across tiles.
+- **Memory tiles (AIE-ML and later):** larger shared buffers (512 KB, verify) with their own DMAs that can reshape and broadcast data.
+- **Shim tiles:** the array's interface to the NoC, DDR and programmable logic.
+
+### 3. Synchronisation with locks
+Locks protect buffers between producers and consumers. First-generation AIE uses binary locks with acquire/release on a value; AIE-ML uses counting semaphore-style locks (verify). Ping-pong buffering is two buffers plus locks: the producer acquires an empty buffer, fills it, releases it as full; the consumer acquires a full buffer, uses it, releases it as empty.
+
+### 4. Static mapping
+Placement of kernels, buffer allocation, stream routes, DMA programs and lock protocols are all fixed at compile time. Benefits: deterministic performance, no runtime scheduling hardware. Costs: dynamic shapes and irregular workloads are hard; compile times and mapping complexity are high.
+
+### 5. AIE vs AIE-ML at a glance
+| | AIE (e.g. VCK190) | AIE-ML / AIE2 (VEK280, XDNA) |
+|---|---|---|
+| Local data memory | 32 KB | 64 KB |
+| Memory tiles | none | yes (≈512 KB each, verify) |
+| Locks | binary | counting (verify) |
+| Data type focus | int and fp32 vector math | int8/int4/bf16 matrix math (verify) |
+
+### Running example
+An int8 GEMM tile on AIE-ML: memory tile broadcasts an A tile to a row of compute tiles and a B tile to a column; each compute tile double-buffers its inputs in 64 KB of local memory and accumulates a C block; partial results can pass along the cascade; the shim DMA returns results to DDR.
+
+### 🔬 P2: Deeper details
+Buffer-descriptor chaining and multi-dimensional DMA addressing, packet-switched vs circuit-switched streams, stream bandwidth per port vs memory bandwidth per tile, hardware event trace units and performance counters, and array partitioning between contexts.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+
+This page is your home ground. Prompts to answer in your own words, from public sources only:
+- Explain end to end how one tile of a GEMM flows from DDR to an output buffer on AIE-ML, naming each DMA, buffer and lock.
+- Which constraint usually limits AIE kernel performance in practice: local memory capacity, DMA bandwidth, or the core's II?
+- Give a one-minute "AIE for GPU engineers" explanation.
 
 ## Across the industry
-TODO (one comparison table)
+
+| | AMD AIE | NVIDIA SM | Google TPU TensorCore | Tenstorrent Tensix | Cerebras PE |
+|---|---|---|---|---|---|
+| Control | VLIW, static schedule | SIMT, dynamic warp scheduling | static (XLA), VLIW-like | 5 RISC-V cores + engines | dataflow-triggered |
+| Local memory | 32/64 KB scratchpad | registers + shared memory | VMEM (MBs) | ~1.5 MB SRAM (verify) | 48 KB per PE (verify) |
+| Data movement | DMA + streams + neighbours | loads, cp.async, TMA | DMA, compiler-scheduled | NoC with packet routing | fabric between PEs |
+| Latency hiding | double buffering | warp switching | pipelined DMA | double buffering | streaming |
 
 ## Gotchas
-TODO
+
+- **Assuming caches exist:** every byte must be placed and moved explicitly.
+- **Forgetting the second buffer** in local-memory budgets.
+- **Mismatched lock protocols** cause hangs, not crashes ([NPU hang runbook](../16-production-engineering/08-runbook-npu-hang.md)).
+- **Mixing up AIE and AIE-ML details** (memory sizes, lock semantics, memory tiles).
 
 ## Recall
 - Q:: What's inside an AIE compute tile? ;; A:: A VLIW SIMD vector processor, program memory, local data memory, a DMA engine, locks and a stream switch port.
@@ -64,7 +125,13 @@ TODO
 - Q:: Lock behaviour difference between AIE and AIE-ML? ;; A:: First-generation AIE uses binary acquire/release locks with a value; AIE-ML uses counting semaphore locks *(verify)*.
 
 ## You can now…
-- [ ] TODO
+- [ ] Describe a compute tile, a memory tile and a shim tile.
+- [ ] Explain the four ways data moves in the array (DMA, streams, neighbour memory, cascade).
+- [ ] Explain lock-based ping-pong buffering.
+- [ ] Compare AIE with a GPU SM and a TPU TensorCore, including where analogies fail.
+- [ ] State the main differences between AIE and AIE-ML.
 
 ## References
-TODO
+- AMD AM009, *Versal Adaptive SoC AI Engine Architecture Manual*.
+- AMD AM020, *Versal Adaptive SoC AIE-ML Architecture Manual*.
+- github.com/Xilinx/mlir-aie documentation and programming guide.

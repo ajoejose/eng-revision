@@ -3,7 +3,7 @@ title: "TPUs and systolic arrays"
 tier: core
 crash: 1w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # TPUs and systolic arrays
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** systolic matrix units, a TPU TensorCore (whole core) vs an NVIDIA Tensor Core (unit inside an SM), VMEM, ICI
+> **Prereqs:** [dataflow taxonomy](02-dataflow-taxonomy.md), [scratchpads vs caches](07-scratchpads-vs-caches.md) · **Home of:** systolic arrays, TPU architecture · **Used by:** [IREE, XLA and TVM](../14-mlir-ml-compilers/12-iree-xla-tvm.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -34,22 +34,65 @@ last_verified: null   # for industry facts
 ---
 
 ## Why it exists
-TODO
+
+Google built the TPU because neural-network inference was growing faster than CPU capacity could. Its core idea, the systolic array, gets very high matmul throughput per watt by passing data directly between neighbouring multiply-accumulate cells instead of through registers and caches. TPUs also show the extreme of compiler-driven design: the XLA compiler plans everything. Many NPUs borrow these ideas, and Google-track interviews expect you to know them.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+
+A bucket brigade. Each person (cell) holds one value, receives a bucket from the left, adds their contribution, and passes it on, every tick in rhythm ("systolic", like a heartbeat). No one walks back to the well; each value is used by everyone it passes.
+
+```
+ Weight-stationary systolic array (weights W preloaded, one per cell)
+   a3 a2 a1 →  [w00]→[w01]→[w02]     activations flow right
+               ↓      ↓      ↓
+   ...      →  [w10]→[w11]→[w12]     partial sums flow down
+               ↓      ↓      ↓
+            →  [w20]→[w21]→[w22]
+               ↓      ↓      ↓
+              c0     c1     c2        results leave at the bottom
+```
+
+**Where the analogy breaks:** inputs enter staggered (skewed) in time so the right values meet in the right cell, and arrays are large (e.g. 128×128), so filling and draining the pipeline takes many cycles.
 
 ## Core concepts
-TODO
+
+### 1. Systolic matrix multiply
+Preload a block of weights into the cells; stream activation rows in from one side with a skew; each cell multiplies its weight by the passing activation and adds to the partial sum flowing through it. A 128×128 array performs 16,384 multiply-accumulates per cycle with only edge I/O.
+
+### 2. TPU core organisation
+A TPU chip has one or more **TensorCores** (note: a TPU TensorCore is a whole core, not NVIDIA's per-SM Tensor Core unit). Each has **MXUs** (systolic matrix units, 128×128 in many generations, verify), a **vector unit** for elementwise ops and reductions, a scalar unit for control, and software-managed **VMEM**, fed from HBM. Later generations add SparseCores for embeddings (verify).
+
+### 3. Compiler-driven execution
+There's no hardware scheduling of the kind GPUs have. **XLA** fuses operations, tiles them to fit VMEM and MXU shapes, pads to multiples of 128, schedules DMA, and overlaps transfers with compute. Performance depends heavily on shapes compiling well (padding waste, layout choices).
+
+### 4. Scale-out
+Chips connect through **ICI** (inter-chip interconnect) links in 2D/3D tori to form pods; collectives run over ICI, and the compiler's sharding (GSPMD-style) partitions models across chips.
+
+### Running example
+A 4096³ BF16 GEMM on one MXU-based core: tiles of 128×128 weights are preloaded into the MXU, activations stream through, and XLA double-buffers weight tiles from VMEM; shapes not divisible by 128 get padded, wasting part of the array.
+
+### 🔬 P2: Utilisation details
+Array fill/drain overhead for small batches, utilisation loss from padding, the balance between MXU and vector-unit work (softmax and norms can become the bottleneck), and how sharding choices change per-chip shapes.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+
+Prompts:
+- Both TPU and AIE rely on static, compiler-planned execution. What does each hardware give the compiler to work with, and which is harder to compile for?
+- How would a weight-stationary systolic design and an AIE output-stationary mapping differ for decode (batch 1)?
 
 ## Across the industry
-TODO (one comparison table)
+
+| | Google TPU | NVIDIA Tensor Core | AMD AIE-ML | Apple ANE / mobile NPUs |
+|---|---|---|---|---|
+| Matrix engine | large systolic MXU | small MMA unit per SM sub-partition | matrix unit per tile | proprietary arrays |
+| Scheduling | XLA, static | warps, dynamic | compiler, static | vendor compiler |
+| Memory near compute | VMEM | registers + shared memory | tile local + memory tiles | on-chip SRAM |
 
 ## Gotchas
-TODO
+
+- **Confusing TPU TensorCore with NVIDIA Tensor Core.**
+- **Ignoring padding:** dimensions not multiples of the array size waste compute.
+- **Assuming systolic arrays suit everything:** small batches and elementwise work use them poorly.
 
 ## Recall
 - Q:: What is an MXU? ;; A:: The TPU's systolic matrix multiply unit.
@@ -59,7 +102,12 @@ TODO
 - Q:: Dataflow of a classic TPU systolic array? ;; A:: Weight-stationary.
 
 ## You can now…
-- [ ] TODO
+- [ ] Explain how a systolic array computes a matmul and why it's efficient.
+- [ ] Describe a TPU TensorCore's units and memory.
+- [ ] Explain why TPUs depend on XLA and what the compiler does.
+- [ ] Compare systolic MXUs with GPU tensor cores and AIE matrix units.
 
 ## References
-TODO
+- N. Jouppi et al., *In-Datacenter Performance Analysis of a Tensor Processing Unit*, ISCA 2017.
+- N. Jouppi et al., *TPU v4: An Optically Reconfigurable Supercomputer for ML*, ISCA 2023.
+- H. T. Kung, *Why Systolic Architectures?*, IEEE Computer 1982.

@@ -51,7 +51,7 @@ Requires Python 3.10+ with PyYAML, CMake 3.20+ and a C++20 compiler.
 | [Build systems and large codebases](08-build-and-codebases/README.md) | 8 | 0 | 8 | 0 | 0 | — |
 | [Debugging and profiling](09-debugging-profiling/README.md) | 9 | 0 | 9 | 0 | 0 | — |
 | [Deep learning fundamentals](10-dl-fundamentals/README.md) | 13 | 0 | 13 | 0 | 0 | — |
-| [Accelerators and NPUs](11-accelerators/README.md) | 8 | 0 | 8 | 0 | 0 | — |
+| [Accelerators and NPUs](11-accelerators/README.md) | 8 | 0 | 3 | 5 | 0 | — |
 | [Parallel programming](12-parallel-programming/README.md) | 7 | 0 | 7 | 0 | 0 | — |
 | [Compilers](13-compilers/README.md) | 15 | 0 | 15 | 0 | 0 | — |
 | [MLIR and ML compilers](14-mlir-ml-compilers/README.md) | 15 | 0 | 15 | 0 | 0 | — |
@@ -60,7 +60,7 @@ Requires Python 3.10+ with PyYAML, CMake 3.20+ and a C++20 compiler.
 | [Industry landscape](17-industry-landscape/README.md) | 3 | 0 | 3 | 0 | 0 | — |
 | [Interview preparation](18-interview/README.md) | 8 | 0 | 8 | 0 | 0 | — |
 | [Effective prompting](19-effective-prompting/README.md) | 1 | 0 | 1 | 0 | 0 | — |
-| **Total** | **189** | **0** | **180** | **9** | **0** | |
+| **Total** | **189** | **0** | **175** | **14** | **0** | |
 
 **Weakest pages (quiz these next):**
 - none tested yet
