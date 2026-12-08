@@ -109,7 +109,7 @@ sections:
   - [09-memory-model-and-atomics, Memory model and atomics, core, 72h, all, "happens-before, memory orderings, fences, false sharing, mapping to hardware (links 02/07)"]
   - [10-concurrency-library, Concurrency library, brief, 1w, all, "thread/jthread, mutex, condition_variable, latch/barrier/semaphore, future, std::execution"]
   - [11-stl-internals, STL internals, core, 1w, all, "vector growth, unordered_map buckets, iterator invalidation, SSO, allocators, PMR"]
-  - [12-modern-library, Modern library types, brief, 4w, all, "optional, variant, string_view, span, mdspan, format/print, ranges, <bit>"]
+  - [12-modern-library, Modern library types, brief, 4w, all, "optional, variant, string_view, span, mdspan, format/print, ranges, `<bit>`"]
   - [13-undefined-behaviour-and-performance, Undefined behaviour and performance, core, 72h, all, "UB catalogue, strict aliasing, signed overflow, lifetime, what optimisers assume"]
   - [14-idioms, Idioms, brief, 4w, all, "pimpl, type erasure, policy-based design, small-buffer optimisation"]
   - [15-coroutines-and-modules, Coroutines and modules, brief, none, all, "coroutine mechanics and promise types, modules vs headers"]

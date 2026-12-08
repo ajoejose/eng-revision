@@ -3,7 +3,7 @@ title: "Concurrency library"
 tier: brief
 crash: 1w
 roles: [all]
-status: stub          # stub → p0 → draft → reviewed
+status: p0            # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -16,16 +16,17 @@ last_verified: null   # for industry facts
 ## ⚡ 2-minute version
 <!-- p0:start -->
 **TL;DR**
-- TODO
-
-**Must-know numbers and formulas**
-- TODO (delete if none)
+- `std::thread` runs a function; `std::jthread` (C++20) joins automatically and supports cooperative cancellation via `stop_token`.
+- Locks: `std::mutex` with RAII guards `lock_guard`, `unique_lock`, `scoped_lock` (several mutexes without deadlock); `shared_mutex` for readers/writers.
+- `condition_variable` waits for a predicate; C++20 adds `latch`, `barrier`, `counting_semaphore` and `atomic::wait/notify`.
+- `std::async` and `future`/`promise` move results between threads.
+- C++26 `std::execution` (senders/receivers) provides a composable async model; for performance, use thread pools rather than a thread per task.
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
-1. *TODO question?* — TODO answer
-2. *TODO question?* — TODO answer
-3. *TODO question?* — TODO answer
+1. *thread vs jthread?* — jthread joins in its destructor (no std::terminate if you forget) and supports stop_token cancellation.
+2. *latch vs barrier?* — A latch is single-use: threads count down to zero. A barrier is reusable across phases and can run a completion step each phase.
+3. *Why use a thread pool?* — Creating threads costs microseconds and many threads oversubscribe cores; a pool reuses a fixed set of workers.
 
 </details>
 <!-- p0:end -->
@@ -53,7 +54,11 @@ TODO (one comparison table)
 TODO
 
 ## Recall
-- Q:: TODO ;; A:: TODO
+- Q:: What happens if a joinable std::thread is destroyed? ;; A:: std::terminate.
+- Q:: Which guard locks multiple mutexes safely? ;; A:: std::scoped_lock.
+- Q:: What is std::counting_semaphore? ;; A:: A C++20 semaphore with a counter.
+- Q:: What does std::async return? ;; A:: A std::future for the result.
+- Q:: What is a stop_token? ;; A:: A handle a jthread's function checks to see if stop was requested.
 
 ## You can now…
 - [ ] TODO

@@ -3,7 +3,7 @@ title: "Linked lists"
 tier: brief
 crash: 1w
 roles: [all]
-status: stub          # stub → p0 → draft → reviewed
+status: p0            # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -16,16 +16,17 @@ last_verified: null   # for industry facts
 ## ⚡ 2-minute version
 <!-- p0:start -->
 **TL;DR**
-- TODO
-
-**Must-know numbers and formulas**
-- TODO (delete if none)
+- Linked lists give O(1) insert/delete at a known node but O(n) access and poor cache locality.
+- **Reverse** in place with three pointers (prev, cur, next).
+- **Fast/slow pointers** find the middle, detect cycles (Floyd) and find the cycle start.
+- A **dummy head** node simplifies edge cases when the head may change.
+- Merging sorted lists is the core of merge sort on lists and of k-way merges (with a heap).
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
-1. *TODO question?* — TODO answer
-2. *TODO question?* — TODO answer
-3. *TODO question?* — TODO answer
+1. *Detect a cycle and find its start?* — Floyd: slow moves 1, fast moves 2; if they meet there's a cycle. Reset one pointer to head and move both by 1; they meet at the cycle start.
+2. *Reverse a linked list iteratively?* — prev = null; while cur: next = cur.next; cur.next = prev; prev = cur; cur = next; return prev.
+3. *Merge k sorted lists efficiently?* — A min-heap of the current heads: O(N log k).
 
 </details>
 <!-- p0:end -->
@@ -53,7 +54,11 @@ TODO (one comparison table)
 TODO
 
 ## Recall
-- Q:: TODO ;; A:: TODO
+- Q:: How do you find the middle of a list? ;; A:: Fast/slow pointers: when fast reaches the end, slow is at the middle.
+- Q:: Why use a dummy head? ;; A:: Uniform handling when the head is removed or inserted.
+- Q:: Remove the n-th node from the end in one pass? ;; A:: Advance a lead pointer n steps, then move both until the lead reaches the end.
+- Q:: Why are linked lists slow in practice? ;; A:: Pointer chasing defeats caches and prefetching.
+- Q:: Time to merge two sorted lists? ;; A:: O(m + n).
 
 ## You can now…
 - [ ] TODO

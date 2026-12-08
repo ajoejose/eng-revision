@@ -15,7 +15,7 @@ Part B — Programming · home of: C++ memory model, undefined behaviour
 | 09 | [Memory model and atomics](09-memory-model-and-atomics.md) | core | 72h | happens-before, memory orderings, fences, false sharing, mapping to hardware (links 02/07) |
 | 10 | [Concurrency library](10-concurrency-library.md) | brief | 1w | thread/jthread, mutex, condition_variable, latch/barrier/semaphore, future, std::execution |
 | 11 | [STL internals](11-stl-internals.md) | core | 1w | vector growth, unordered_map buckets, iterator invalidation, SSO, allocators, PMR |
-| 12 | [Modern library types](12-modern-library.md) | brief | 4w | optional, variant, string_view, span, mdspan, format/print, ranges, <bit> |
+| 12 | [Modern library types](12-modern-library.md) | brief | 4w | optional, variant, string_view, span, mdspan, format/print, ranges, `<bit>` |
 | 13 | [Undefined behaviour and performance](13-undefined-behaviour-and-performance.md) | core | 72h | UB catalogue, strict aliasing, signed overflow, lifetime, what optimisers assume |
 | 14 | [Idioms](14-idioms.md) | brief | 4w | pimpl, type erasure, policy-based design, small-buffer optimisation |
 | 15 | [Coroutines and modules](15-coroutines-and-modules.md) | brief | none | coroutine mechanics and promise types, modules vs headers |

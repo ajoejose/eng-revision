@@ -989,7 +989,7 @@ How to use: answer every question in Part 1 out loud first. Then check Part 2. R
 **Recall answers**
 - **What does undefined behaviour mean?** — The standard imposes no requirements on what the program does, for the whole execution, not just after the UB.
 - **Name five common sources of UB.** — Signed overflow, out-of-bounds access, null dereference, use-after-free, uninitialised reads (also strict aliasing, data races, bad shifts).
-- **How do you type-pun a float to its bits legally?** — std::bit_cast<uint32_t>(f) in C++20, or std::memcpy into a uint32_t.
+- **How do you type-pun a float to its bits legally?** — `std::bit_cast<uint32_t>(f)` in C++20, or std::memcpy into a uint32_t.
 - **Is unsigned overflow UB?** — No, unsigned arithmetic wraps modulo 2ⁿ; only signed overflow is UB.
 - **Which tools catch UB at runtime?** — UBSan (-fsanitize=undefined), ASan for memory errors, TSan for data races, MSan for uninitialised reads.
 - **Why can a null check disappear after a dereference?** — Dereferencing a null pointer is UB, so after `*p` the compiler may assume p is non-null and delete a later `if (!p)` check.
