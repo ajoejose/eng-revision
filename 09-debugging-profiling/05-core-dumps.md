@@ -3,7 +3,7 @@ title: "Core dumps"
 tier: brief
 crash: 4w
 roles: [all]
-status: stub          # stub → p0 → draft → reviewed
+status: p0            # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -16,16 +16,17 @@ last_verified: null   # for industry facts
 ## ⚡ 2-minute version
 <!-- p0:start -->
 **TL;DR**
-- TODO
-
-**Must-know numbers and formulas**
-- TODO (delete if none)
+- A core dump is a snapshot of a crashed process's memory and registers, for debugging after the fact.
+- Enable them with `ulimit -c unlimited`; `/proc/sys/kernel/core_pattern` (or systemd-coredump with `coredumpctl`) decides where they go.
+- Load with `gdb ./prog core`; `bt` shows the crash stack; inspect variables and threads as usual.
+- Keep the exact binary and debug symbols for each release so dumps can be read.
+- Common causes: null or dangling pointers, stack overflow, aborts from assertions or std::terminate.
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
-1. *TODO question?* — TODO answer
-2. *TODO question?* — TODO answer
-3. *TODO question?* — TODO answer
+1. *A service crashed overnight. How do you debug it?* — Get the core dump (coredumpctl or core_pattern path), load it in gdb with the matching binary and symbols, run bt and thread apply all bt, then inspect state.
+2. *Why keep debug symbols for releases?* — Without matching symbols, the dump's stacks and variables can't be mapped to source.
+3. *What does SIGABRT in a dump usually mean?* — An assertion failure, std::terminate, or detected heap corruption.
 
 </details>
 <!-- p0:end -->
@@ -53,7 +54,11 @@ TODO (one comparison table)
 TODO
 
 ## Recall
-- Q:: TODO ;; A:: TODO
+- Q:: Enable core dumps in a shell? ;; A:: ulimit -c unlimited.
+- Q:: List systemd core dumps? ;; A:: coredumpctl list.
+- Q:: Open a core in gdb? ;; A:: gdb ./prog core.
+- Q:: Where is the core location configured? ;; A:: /proc/sys/kernel/core_pattern.
+- Q:: What does a dump contain? ;; A:: The process's memory and register state at the crash.
 
 ## You can now…
 - [ ] TODO
