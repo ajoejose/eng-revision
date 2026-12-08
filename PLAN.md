@@ -168,10 +168,11 @@ Review time per page: core ≈ 45 min, brief ≈ 15 min, ⚡ box alone ≈ 5 min
 - [ ] Fill `.private-blocklist` with internal names (enforced by `tools/check.py`).
 - [ ] Resume and LinkedIn rewrite (private repo) — needed before applying in week 3.
 - [ ] Crash kit: numbers verified, top-20 practised, paths ready.
-- [ ] ⚡ boxes + Recall lines for the 29 `72h` pages.
+- [x] ⚡ boxes + Recall lines for the 29 `72h` pages.
 
 ### Weeks 2–3 — rest of Pass 1
-- [ ] ⚡ boxes + Recall lines for the 61 `1w` pages → a full 1-week crash book exists.
+- [x] ⚡ boxes + Recall lines for the 61 `1w` pages → a full 1-week crash book exists.
+- [x] ⚡ boxes + Recall lines for every remaining page (all 189 pages now at `p0` or better).
 - [ ] Start applying (week 3).
 
 ### Weeks 4–18 — Pass 2, depth in interview-value order (≈ 5–6 pages reviewed per week)

@@ -3,7 +3,7 @@ title: "Runbook: bringing up a new op"
 tier: brief
 crash: 4w
 roles: [all]
-status: stub          # stub → p0 → draft → reviewed
+status: p0            # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -16,16 +16,17 @@ last_verified: null   # for industry facts
 ## ⚡ 2-minute version
 <!-- p0:start -->
 **TL;DR**
-- TODO
-
-**Must-know numbers and formulas**
-- TODO (delete if none)
+- Bringing up a new operator end to end: **spec → reference → frontend → lowering → kernel → runtime → validation → performance**.
+- Write the spec (semantics, shapes, dtypes, edge cases) and a NumPy reference first.
+- Frontend: map the ONNX/torch op to the compiler's dialect (or decompose into existing ops if fast enough).
+- Lower and tile it; write or generate the kernel (e.g. AIE kernel via IRON/mlir-aie); add runtime plumbing.
+- Validate against the reference across shapes and dtypes, then measure against the roofline and add regression tests.
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
-1. *TODO question?* — TODO answer
-2. *TODO question?* — TODO answer
-3. *TODO question?* — TODO answer
+1. *First question when adding a new op?* — Can it be decomposed into existing well-optimised ops with acceptable performance? If so, do that before writing a custom kernel.
+2. *What do you need before writing the kernel?* — A precise spec of semantics and edge cases and a trusted reference implementation.
+3. *When is the op done?* — Correct against the reference across shapes and dtypes, within a target fraction of the roofline, with regression and performance tests in CI.
 
 </details>
 <!-- p0:end -->
@@ -53,7 +54,11 @@ TODO (one comparison table)
 TODO
 
 ## Recall
-- Q:: TODO ;; A:: TODO
+- Q:: Steps in order? ;; A:: Spec, reference, frontend, lowering, kernel, runtime, validation, performance.
+- Q:: Why decompose first? ;; A:: It's quicker and reuses optimised kernels.
+- Q:: What tests are added? ;; A:: Correctness across shapes and dtypes plus performance benchmarks.
+- Q:: Reference implementation in? ;; A:: NumPy or PyTorch.
+- Q:: What defines 'fast enough'? ;; A:: A target fraction of the roofline or of a baseline.
 
 ## You can now…
 - [ ] TODO

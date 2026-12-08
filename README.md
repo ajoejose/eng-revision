@@ -54,13 +54,13 @@ Requires Python 3.10+ with PyYAML, CMake 3.20+ and a C++20 compiler.
 | [Accelerators and NPUs](11-accelerators/README.md) | 8 | 0 | 8 | 0 | 0 | — |
 | [Parallel programming](12-parallel-programming/README.md) | 7 | 0 | 7 | 0 | 0 | — |
 | [Compilers](13-compilers/README.md) | 15 | 0 | 15 | 0 | 0 | — |
-| [MLIR and ML compilers](14-mlir-ml-compilers/README.md) | 15 | 12 | 3 | 0 | 0 | — |
-| [Kernels and HPC](15-kernels-hpc/README.md) | 12 | 7 | 5 | 0 | 0 | — |
-| [Production engineering](16-production-engineering/README.md) | 8 | 8 | 0 | 0 | 0 | — |
-| [Industry landscape](17-industry-landscape/README.md) | 3 | 3 | 0 | 0 | 0 | — |
-| [Interview preparation](18-interview/README.md) | 8 | 4 | 4 | 0 | 0 | — |
-| [Effective prompting](19-effective-prompting/README.md) | 1 | 1 | 0 | 0 | 0 | — |
-| **Total** | **189** | **35** | **153** | **1** | **0** | |
+| [MLIR and ML compilers](14-mlir-ml-compilers/README.md) | 15 | 0 | 15 | 0 | 0 | — |
+| [Kernels and HPC](15-kernels-hpc/README.md) | 12 | 0 | 12 | 0 | 0 | — |
+| [Production engineering](16-production-engineering/README.md) | 8 | 0 | 8 | 0 | 0 | — |
+| [Industry landscape](17-industry-landscape/README.md) | 3 | 0 | 3 | 0 | 0 | — |
+| [Interview preparation](18-interview/README.md) | 8 | 0 | 8 | 0 | 0 | — |
+| [Effective prompting](19-effective-prompting/README.md) | 1 | 0 | 1 | 0 | 0 | — |
+| **Total** | **189** | **0** | **188** | **1** | **0** | |
 
 **Weakest pages (quiz these next):**
 - none tested yet

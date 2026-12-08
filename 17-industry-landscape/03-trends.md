@@ -3,7 +3,7 @@ title: "Trends"
 tier: brief
 crash: 4w
 roles: [all]
-status: stub          # stub → p0 → draft → reviewed
+status: p0            # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -16,16 +16,17 @@ last_verified: null   # for industry facts
 ## ⚡ 2-minute version
 <!-- p0:start -->
 **TL;DR**
-- TODO
-
-**Must-know numbers and formulas**
-- TODO (delete if none)
+- **Lower precision**: FP8 is standard for training and inference; FP4/MX block-scaled formats are arriving.
+- **Kernel DSLs**: Triton, CuTe DSL, TileLang, Mojo, ThunderKittens: higher-level ways to write near-peak kernels (verify current state).
+- **MLIR adoption** across vendors for multi-level compilation and new hardware.
+- **Inference dominates**: LLM serving optimisations (batching, KV management, speculative decoding, disaggregation) and on-device AI on NPUs.
+- **Scale**: chiplets, rack-scale systems (NVL72-class), and communication-compute overlap. XDNA sits in the on-device segment, competing on performance per watt.
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
-1. *TODO question?* — TODO answer
-2. *TODO question?* — TODO answer
-3. *TODO question?* — TODO answer
+1. *Why is inference the growth area?* — Models are trained once but served to many users continuously, so serving cost dominates spending and drives hardware and software work.
+2. *What's driving new kernel DSLs?* — Hand-written CUDA is slow to develop; DSLs aim for near-peak performance with less effort and more portability across new hardware features.
+3. *Where does XDNA fit?* — On-device AI in laptops: efficient sustained inference within a battery power budget, alongside CPU and GPU.
 
 </details>
 <!-- p0:end -->
@@ -53,7 +54,11 @@ TODO (one comparison table)
 TODO
 
 ## Recall
-- Q:: TODO ;; A:: TODO
+- Q:: Precision trend after FP8? ;; A:: FP4 and MX block-scaled formats.
+- Q:: Name two kernel DSLs besides Triton. ;; A:: CuTe DSL, TileLang (also Mojo, ThunderKittens).
+- Q:: What is rack-scale computing? ;; A:: Treating a rack of tightly linked accelerators as one large system.
+- Q:: Main metric for client NPUs? ;; A:: Performance per watt.
+- Q:: Why chiplets? ;; A:: Yield, cost and mixing process nodes.
 
 ## You can now…
 - [ ] TODO

@@ -3,7 +3,7 @@ title: "Elementwise ops and fusion"
 tier: brief
 crash: 4w
 roles: [kernel]
-status: stub          # stub → p0 → draft → reviewed
+status: p0            # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -16,16 +16,20 @@ last_verified: null   # for industry facts
 ## ⚡ 2-minute version
 <!-- p0:start -->
 **TL;DR**
-- TODO
+- Elementwise ops do a few FLOPs per element, so they're **memory-bound**: runtime ≈ bytes ÷ bandwidth.
+- Fuse chains of elementwise ops (and into the epilogue of matmuls or convs) so data is read and written once.
+- Vectorise loads and stores (128-bit per thread on GPUs), use grid-stride loops, and avoid unnecessary type conversions.
+- Broadcasting and strided inputs can break coalescing; handle the common contiguous case fast.
+- Compilers (Inductor, XLA, MLIR) do most of this fusion automatically.
 
 **Must-know numbers and formulas**
-- TODO (delete if none)
+- Time ≈ (bytes read + bytes written) ÷ bandwidth.
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
-1. *TODO question?* — TODO answer
-2. *TODO question?* — TODO answer
-3. *TODO question?* — TODO answer
+1. *How fast can a fused add + ReLU on 100M FP16 values run on a 3 TB/s GPU?* — Read 2 inputs (400 MB) + write 200 MB = 600 MB ÷ 3 TB/s ≈ 0.2 ms; that's the target to compare against.
+2. *Why fuse elementwise ops into a matmul epilogue?* — The matmul output is already in registers; applying bias and activation there avoids writing and re-reading the whole tensor.
+3. *How do you speed up a memory-bound kernel?* — Fewer bytes: fuse, use lower precision, avoid redundant reads; better bandwidth use: vectorised, coalesced accesses.
 
 </details>
 <!-- p0:end -->
@@ -53,7 +57,11 @@ TODO (one comparison table)
 TODO
 
 ## Recall
-- Q:: TODO ;; A:: TODO
+- Q:: Are elementwise kernels compute- or memory-bound? ;; A:: Memory-bound.
+- Q:: What's an epilogue fusion? ;; A:: Applying elementwise work at the end of a matmul kernel.
+- Q:: Speed-of-light time for a memory-bound kernel? ;; A:: Bytes moved ÷ peak bandwidth.
+- Q:: Why vectorised loads? ;; A:: Fewer instructions and full-width memory transactions.
+- Q:: Who usually fuses these in PyTorch 2? ;; A:: Inductor.
 
 ## You can now…
 - [ ] TODO

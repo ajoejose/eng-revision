@@ -3,7 +3,7 @@ title: "IREE, XLA and TVM"
 tier: brief
 crash: 4w
 roles: [compiler]
-status: stub          # stub → p0 → draft → reviewed
+status: p0            # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -16,16 +16,17 @@ last_verified: null   # for industry facts
 ## ⚡ 2-minute version
 <!-- p0:start -->
 **TL;DR**
-- TODO
-
-**Must-know numbers and formulas**
-- TODO (delete if none)
+- **IREE**: an MLIR-based end-to-end compiler and runtime (StableHLO/TOSA/torch → executables for CPU, GPU, Vulkan and accelerators), with **dispatch regions**, data tiling and microkernels.
+- **OpenXLA/XLA**: compiles StableHLO/HLO for TPUs, GPUs and CPUs; fusion-heavy; **GSPMD** (and its successor Shardy, verify) handles sharding across devices.
+- **TVM**: Relax (graph IR) + TensorIR (loop-level IR) with automatic scheduling (MetaSchedule); used widely for edge targets (verify current direction).
+- Common themes: graph capture → fusion into kernels → tiling/scheduling per target → runtime.
+- Differences: how much is search vs heuristics, runtime design, and how hardware back ends plug in.
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
-1. *TODO question?* — TODO answer
-2. *TODO question?* — TODO answer
-3. *TODO question?* — TODO answer
+1. *Compare IREE, XLA and TVM in one line each.* — IREE: MLIR-native compiler plus a lightweight runtime for many targets. XLA: production compiler for TPUs and GPUs with strong fusion and sharding. TVM: tensor compiler with schedule search, popular for diverse edge hardware.
+2. *What is a dispatch region in IREE?* — A group of fused ops compiled into one executable kernel, scheduled by the runtime.
+3. *What does GSPMD do?* — Partitions a single-device program across many devices from sharding annotations, inserting the needed collectives.
 
 </details>
 <!-- p0:end -->
@@ -53,7 +54,11 @@ TODO (one comparison table)
 TODO
 
 ## Recall
-- Q:: TODO ;; A:: TODO
+- Q:: Input dialects for IREE? ;; A:: StableHLO, TOSA, torch (via torch-mlir).
+- Q:: XLA's primary hardware? ;; A:: TPUs (and GPUs).
+- Q:: TVM's loop-level IR? ;; A:: TensorIR.
+- Q:: TVM's auto-scheduler? ;; A:: MetaSchedule.
+- Q:: XLA's sharding approach? ;; A:: GSPMD-style sharding annotations (Shardy newer; verify).
 
 ## You can now…
 - [ ] TODO

@@ -3,7 +3,7 @@ title: "ODS, interfaces and traits"
 tier: brief
 crash: 4w
 roles: [compiler]
-status: stub          # stub → p0 → draft → reviewed
+status: p0            # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -16,16 +16,17 @@ last_verified: null   # for industry facts
 ## ⚡ 2-minute version
 <!-- p0:start -->
 **TL;DR**
-- TODO
-
-**Must-know numbers and formulas**
-- TODO (delete if none)
+- **ODS** (Operation Definition Specification) defines ops in TableGen: arguments, results, attributes, traits, assembly format, verifiers.
+- TableGen generates the C++ op classes, builders, accessors and parsers/printers.
+- **Traits** are static properties (`Pure`, `SameOperandsAndResultType`, `Terminator`) that passes can query.
+- **Interfaces** are virtual-like APIs ops implement (`TilingInterface`, `MemoryEffectOpInterface`, `DestinationStyleOpInterface`), so passes work on any op that implements them.
+- Custom verifiers enforce invariants checked after every pass in debug runs.
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
-1. *TODO question?* — TODO answer
-2. *TODO question?* — TODO answer
-3. *TODO question?* — TODO answer
+1. *Trait vs interface?* — A trait is a static marker with fixed behaviour (e.g. no side effects); an interface is a set of methods each op implements its own way (e.g. how to tile itself).
+2. *What does ODS generate?* — C++ classes for ops with accessors, builders, verifiers and parse/print code from the TableGen description.
+3. *Why are interfaces central to MLIR?* — They let generic passes (tiling, bufferization, side-effect analysis) work on ops from any dialect.
 
 </details>
 <!-- p0:end -->
@@ -53,7 +54,11 @@ TODO (one comparison table)
 TODO
 
 ## Recall
-- Q:: TODO ;; A:: TODO
+- Q:: Where are MLIR ops defined? ;; A:: TableGen .td files with ODS.
+- Q:: What does the Pure trait mean? ;; A:: No side effects, so the op can be removed or moved freely.
+- Q:: Interface that enables tiling? ;; A:: TilingInterface.
+- Q:: What does assemblyFormat specify? ;; A:: The op's custom textual syntax.
+- Q:: When do verifiers run? ;; A:: After parsing and (in debug) after passes.
 
 ## You can now…
 - [ ] TODO
