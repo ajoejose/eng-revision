@@ -1,0 +1,316 @@
+# Single source of truth for every page in the repo.
+# tools/scaffold.py creates page stubs, SYLLABUS.md and section indexes from this file.
+#
+# Page fields: [slug, title, tier, crash, roles, covers]
+#   tier : core  = full template, written in depth
+#          brief = 2-minute box + short but complete basics
+#   crash: 72h | 1w | 4w | none   – the shortest crash path that includes the page
+#          (72h pages are also in 1w and 4w; 1w pages are also in 4w)
+#   roles: all, or any of compiler / kernel / runtime (comma-separated)
+#   covers: what the page must explain (the gap check starts from this)
+# Section fields: home = concepts this section owns (other sections link here)
+
+sections:
+
+- id: 01-foundations
+  title: Foundations
+  part: A — The machine
+  home: [floating point, tensor layout, linear algebra, compile and link]
+  pages:
+  - [01-number-systems, Number systems, brief, 4w, all, "binary, hex, two's complement, overflow, bit operations, fixed-point notation (Qm.n)"]
+  - [02-digital-logic, Digital logic, brief, none, all, "gates, flip-flops, clocks, finite state machines, combinational vs sequential, timing basics"]
+  - [03-c-language, The C language, brief, 4w, all, "types, pointers, arrays, structs, memory layout, storage duration, preprocessor"]
+  - [04-compile-and-link, Compiling and linking, brief, 4w, all, "preprocess → compile → assemble → link, object files, symbols, relocations, static vs shared libraries, visibility, loader basics"]
+  - [05-reading-assembly, Reading assembly, brief, 4w, "compiler,kernel", "x86-64 and AArch64 registers and common instructions, calling conventions, stack frames, reading compiler output in Compiler Explorer"]
+  - [06-linear-algebra-and-calculus, Linear algebra and calculus, core, 1w, all, "vectors, matrices, GEMM and its 2·M·N·K FLOPs, transpose, norms, derivatives, chain rule, gradients"]
+  - [07-tensors-and-layouts, Tensors and memory layouts, core, 1w, all, "shape, rank, strides, row- vs column-major, NCHW vs NHWC, blocked layouts, views, broadcasting"]
+  - [08-numerics, Numerics and floating point, core, 1w, all, "IEEE-754, rounding modes, denormals, NaN/Inf, FMA, catastrophic cancellation, why accumulation order matters, ULP"]
+  - [09-probability-and-stats, Probability and statistics, brief, none, all, "mean and variance, distributions, softmax as a distribution, measurement noise and confidence intervals for benchmarks"]
+  - [10-linux-shell, Linux shell and environment, brief, 4w, all, "bash, pipes and redirection, environment variables, ssh, tmux, Docker basics, remote development"]
+
+- id: 02-computer-architecture
+  title: Computer architecture
+  part: A — The machine
+  home: [roofline, caches, HBM and memory hierarchy, hardware memory model, TLB and huge pages, interrupts and DMA basics, SIMD]
+  pages:
+  - [01-isa, Instruction set architectures, brief, 4w, all, "RISC vs CISC, x86-64, AArch64, RISC-V, what an ISA promises"]
+  - [02-pipelining, Pipelining, brief, 4w, all, "stages, structural/data/control hazards, forwarding, stalls, CPI"]
+  - [03-branch-prediction, Branch prediction, brief, 4w, all, "static vs dynamic prediction, BTB, misprediction cost, branchless code"]
+  - [04-ilp-ooo-vliw, "ILP, out-of-order and VLIW", core, 1w, all, "superscalar, register renaming, reorder buffer, OoO vs VLIW (compiler does the scheduling — AIE), SMT"]
+  - [05-caches, Caches, core, 72h, all, "lines, mapping, associativity, replacement and write policies, 3C misses, cache-friendly loops"]
+  - [06-memory-hierarchy, Memory hierarchy, core, 72h, all, "SRAM vs DRAM vs HBM, bandwidth vs latency, prefetching, memory-level parallelism, NUMA"]
+  - [07-coherence-and-consistency, Coherence and memory consistency, core, 4w, "kernel,runtime", "MESI/MOESI, directories, store buffers, x86-TSO vs ARMv8 vs RISC-V RVWMO, litmus tests, fences"]
+  - [08-virtual-memory-hardware, Virtual memory hardware, brief, 4w, all, "MMU, page tables, TLB, page walks, TLB reach, huge pages"]
+  - [09-simd-and-vector, SIMD and vector ISAs, core, 1w, "kernel,compiler", "SSE/AVX/AVX-512/AMX, NEON/SVE/SME, RVV, masking, gather/scatter, intrinsics"]
+  - [10-performance-models, Performance models and the roofline, core, 72h, all, "roofline, arithmetic intensity, compute- vs memory-bound, Amdahl, Gustafson, Little's law"]
+  - [11-io-interrupts-dma, "I/O, interrupts and DMA", core, 1w, "runtime,kernel", "memory-mapped I/O, polling vs interrupts, what an interrupt is, DMA engines, descriptors, cache coherence of DMA"]
+  - [12-interconnects, Interconnects, brief, 4w, all, "PCIe, CXL, NVLink, AXI, network-on-chip, chiplets"]
+  - [13-energy-and-power, Energy and power, brief, none, all, "energy per operation vs per data movement, why data movement dominates, DVFS, thermal limits"]
+
+- id: 03-os
+  title: Operating systems
+  part: A — The machine
+  home: [synchronisation, atomics (OS view), virtual memory (OS view), device drivers]
+  pages:
+  - [01-os-basics, OS basics, brief, 4w, all, "kernel vs user mode, system calls, interrupts vs exceptions vs traps, kernel designs"]
+  - [02-processes-and-threads, Processes and threads, brief, 4w, all, "PCB, states, context switch cost, fork/exec/wait, copy-on-write, kernel vs user threads, TLS"]
+  - [03-scheduling, Scheduling, brief, 4w, all, "FCFS, SJF, round robin, priorities, MLFQ, Linux CFS → EEVDF, real-time (RMS, EDF), affinity, NUMA"]
+  - [04-atomics-and-synchronization, Atomics and synchronisation, core, 1w, all, "race conditions, CAS and LL/SC, mutex, spinlock, semaphore, condition variable, RW lock, futex, producer–consumer, ABA"]
+  - [05-deadlocks, Deadlocks, brief, 4w, all, "Coffman conditions, prevention, avoidance, detection, priority inversion and inheritance"]
+  - [06-memory-management, Memory management, brief, 4w, all, "address spaces, paging, multi-level page tables, fragmentation, how malloc works (brk, mmap, arenas)"]
+  - [07-virtual-memory, Virtual memory, core, 1w, "runtime,kernel", "demand paging, page faults, replacement, thrashing, mmap, pinned memory, IOMMU"]
+  - [08-file-systems-and-io, File systems and I/O, brief, none, all, "inodes, VFS, page cache, journaling, blocking vs async I/O, epoll, io_uring, zero-copy"]
+  - [09-ipc, Inter-process communication, brief, none, all, "pipes, shared memory, message queues, sockets, signals"]
+  - [10-linux-internals, Linux internals, brief, 4w, all, "/proc and /sys, ELF, dynamic loader, LD_PRELOAD, cgroups, namespaces"]
+  - [11-device-drivers, Device drivers, core, 1w, "runtime,kernel", "char devices, ioctl, mmap of device memory, IRQ top/bottom halves, kernel DMA API, PCIe BARs and MSI-X, XRT → amdxdna, the accel subsystem"]
+  - [12-rtos, Real-time operating systems, brief, none, all, "determinism, tasks, queues, semaphores, tick vs tickless, FreeRTOS internals, RTOS vs general-purpose OS"]
+  - [13-boot-process, Boot process, brief, none, all, "UEFI → bootloader → kernel → init; embedded and Versal boot chains (verify against AMD docs)"]
+  - [14-virtualization, Virtualisation, brief, none, all, "type 1 vs type 2 hypervisors, containers vs VMs, SR-IOV and passthrough"]
+
+- id: 04-embedded-architecture
+  title: Embedded architecture
+  part: A — The machine
+  home: [cache maintenance for DMA, heterogeneous SoCs]
+  pages:
+  - [01-mcu-mpu-soc, "MCUs, application processors and SoCs", brief, none, all, "classes of embedded processors, where NPUs sit in an SoC (note: MPU also means memory protection unit)"]
+  - [02-arm-cortex-family, The Arm Cortex family, brief, none, all, "Cortex-M vs R vs A, privilege levels, exception levels, use cases"]
+  - [03-memory-map-and-buses, Memory maps and on-chip buses, brief, none, all, "flash, SRAM, TCM, peripherals, XIP, AHB/APB/AXI, bus matrix, AXI IDs and ordering"]
+  - [04-interrupt-controllers, Interrupt controllers, brief, none, all, "NVIC (vector table, priorities, tail-chaining) vs GIC (no per-IRQ vector table; SGI/PPI/SPI/LPI, ITS)"]
+  - [05-memory-protection-and-trustzone, Memory protection and TrustZone, brief, none, all, "MPU vs MMU, TrustZone-M (SAU, secure gateways) vs TrustZone-A (EL3 monitor)"]
+  - [06-caches-dma-coherence, "Caches, DMA and coherence in SoCs", brief, 4w, "runtime,kernel", "cache clean/invalidate for DMA, DMB/DSB/ISB barriers, memory attributes, ACE/ACP ports, SMMU"]
+  - [07-dsp-and-fixed-point, DSP extensions and fixed-point, brief, none, kernel, "Cortex-M DSP extension, Helium/MVE (Armv8.1-M only), fixed-point arithmetic, saturation, CMSIS-DSP/CMSIS-NN"]
+  - [08-heterogeneous-soc, Heterogeneous SoCs, brief, 4w, all, "Zynq, Zynq UltraScale+, Versal (PS + PL + AIE + NoC), phone SoCs (CPU + GPU + NPU + DSP)"]
+  - [09-fpga-and-riscv, FPGA fabric and embedded RISC-V, brief, none, all, "LUTs, BRAM/URAM, DSP slices, routing; RISC-V embedded profiles and custom extensions"]
+
+- id: 05-embedded-software
+  title: Embedded software
+  part: A — The machine
+  home: []
+  pages:
+  - [01-c-for-embedded, C for embedded, brief, 4w, all, "volatile, restrict, alignment, endianness, packing, bitfields, integer promotion traps"]
+  - [02-mmio-and-isrs, Register access and interrupt handlers, brief, none, all, "register access patterns, HAL vs bare metal, ISR rules, shared data, critical sections"]
+  - [03-startup-and-linker-scripts, Startup code and linker scripts, brief, none, all, "reset handler, .data/.bss initialisation, sections, linker scripts"]
+  - [04-peripherals-and-protocols, Peripherals and protocols, brief, none, all, "timers, GPIO, ADC, watchdog, UART, SPI, I2C, CAN, BLE/MQTT, low-power modes"]
+  - [05-hls-programming, High-level synthesis, brief, none, kernel, "HLS pragmas: pipeline, unroll, array partition, dataflow; initiation interval"]
+
+- id: 06-cpp
+  title: C++
+  part: B — Programming
+  home: [C++ memory model, undefined behaviour]
+  pages:
+  - [01-language-core, Language core, brief, 4w, all, "types, references, const, scopes, lifetime, ODR, linkage, namespaces"]
+  - [02-error-handling, Error handling, brief, 4w, all, "exceptions and their cost, noexcept, error codes, optional → expected"]
+  - [03-classes-and-raii, Classes and RAII, core, 72h, all, "special member functions, RAII, rule of 0/3/5, inheritance, virtual dispatch"]
+  - [04-value-categories-and-move, Value categories and move semantics, core, 72h, all, "lvalue/prvalue/xvalue, rvalue references, std::move, std::forward, copy elision"]
+  - [05-object-model-and-abi, Object model and ABI, core, 1w, all, "object layout, vtables, alignment and padding, EBO, name mangling, Itanium ABI"]
+  - [06-lambdas, Lambdas and functional style, brief, 1w, all, "captures, generic lambdas, init-capture, std::function cost"]
+  - [07-templates-and-generic-code, Templates and generic code, core, 1w, all, "SFINAE → if constexpr → concepts → reflection, CRTP, type traits, variadics"]
+  - [08-compile-time-programming, Compile-time programming, brief, 4w, all, "constexpr evolution, consteval, constinit, static_assert"]
+  - [09-memory-model-and-atomics, Memory model and atomics, core, 72h, all, "happens-before, memory orderings, fences, false sharing, mapping to hardware (links 02/07)"]
+  - [10-concurrency-library, Concurrency library, brief, 1w, all, "thread/jthread, mutex, condition_variable, latch/barrier/semaphore, future, std::execution"]
+  - [11-stl-internals, STL internals, core, 1w, all, "vector growth, unordered_map buckets, iterator invalidation, SSO, allocators, PMR"]
+  - [12-modern-library, Modern library types, brief, 4w, all, "optional, variant, string_view, span, mdspan, format/print, ranges, <bit>"]
+  - [13-undefined-behaviour-and-performance, Undefined behaviour and performance, core, 72h, all, "UB catalogue, strict aliasing, signed overflow, lifetime, what optimisers assume"]
+  - [14-idioms, Idioms, brief, 4w, all, "pimpl, type erasure, policy-based design, small-buffer optimisation"]
+  - [15-coroutines-and-modules, Coroutines and modules, brief, none, all, "coroutine mechanics and promise types, modules vs headers"]
+  - [16-standards-cpp11-to-cpp26, "What each standard added (C++11 → C++26)", brief, 4w, all, "one table per standard: every feature, a one-line summary and a link to its topic page; feature-evolution timelines"]
+
+- id: 07-dsa
+  title: Data structures and algorithms
+  part: B — Programming
+  home: [interview patterns]
+  pages:
+  - [01-complexity, Complexity, brief, 1w, all, "Big-O, amortised analysis, master theorem"]
+  - [02-sorting-and-searching, Sorting and searching, brief, 1w, all, "comparison sorts, counting/radix, binary search, binary search on the answer"]
+  - [03-recursion-and-backtracking, Recursion and backtracking, brief, 1w, all, "recursion trees, subsets, permutations, pruning"]
+  - [04-arrays-strings-two-pointers, "Arrays, strings, two pointers and sliding window", core, 72h, all, "two pointers, sliding window, prefix sums"]
+  - [05-hashing, Hashing, brief, 1w, all, "hash maps and sets, collisions, load factor, frequency counting"]
+  - [06-linked-lists, Linked lists, brief, 1w, all, "reversal, fast/slow pointers, merging"]
+  - [07-stacks-and-queues, "Stacks, queues and monotonic structures", brief, 1w, all, "monotonic stack and queue, deque, parentheses problems"]
+  - [08-trees-and-heaps, Trees and heaps, core, 1w, all, "traversals, BST, heaps, top-K, segment and Fenwick trees (P2)"]
+  - [09-tries-and-union-find, Tries and union-find, brief, 4w, all, "trie operations, DSU with path compression and union by rank"]
+  - [10-graphs, Graphs, core, 1w, all, "BFS, DFS, topological sort, Dijkstra, Bellman-Ford, MST, SCC"]
+  - [11-dynamic-programming, Dynamic programming, core, 1w, all, "1D/2D, knapsack, LIS/LCS, intervals, state design"]
+  - [12-greedy-and-intervals, Greedy and intervals, brief, 4w, all, "exchange argument, interval scheduling, merging intervals"]
+  - [13-bit-manipulation, Bit manipulation, brief, 4w, all, "masks, popcount, power of two, XOR tricks"]
+  - [14-system-data-structures, Systems data structures, core, 1w, all, "ring buffer, LRU cache, memory pool, lock-free queue, bloom filter"]
+  - [15-patterns-and-top-problems, Patterns and top problems, core, 72h, all, "~15 patterns × (easy, medium, hard) and the top-40 interview list"]
+
+- id: 08-build-and-codebases
+  title: Build systems and large codebases
+  part: B — Programming
+  home: [CMake, contribution workflow]
+  pages:
+  - [01-cmake, Modern CMake, brief, 4w, all, "targets, target_* commands, FetchContent, toolchain files, cross-compilation"]
+  - [02-compiler-flags, Compiler flags, brief, 4w, all, "-O levels, -march, LTO, PGO, warnings, sanitizer flags"]
+  - [03-building-llvm-and-mlir, Building LLVM and MLIR, core, 4w, compiler, "Ninja, ccache, lld, RelWithDebInfo with assertions, building mlir-aie, RAM and disk needs"]
+  - [04-navigating-large-codebases, Navigating large codebases, brief, 4w, all, "compile_commands.json and clangd, ripgrep, git log -S and blame, where passes and ops are registered, reading TableGen output"]
+  - [05-git, Git, brief, 4w, all, "object model, rebase vs merge, bisect, reflog, worktree"]
+  - [06-contributing-upstream, Contributing upstream, core, 4w, all, "finding a first issue, small PRs, LLVM review etiquette, lit test first, clang-format, how long reviews take"]
+  - [07-python-for-engineers, Python for engineers, core, 1w, all, "data model, generators, decorators, context managers, the GIL, NumPy and PyTorch tensor semantics, pybind11"]
+  - [08-getting-hardware, Getting hardware access, brief, none, all, "cloud and Colab GPUs, Ryzen AI machines, simulators, rough costs"]
+
+- id: 09-debugging-profiling
+  title: Debugging and profiling
+  part: B — Programming
+  home: [gdb, sanitizers, profiling method]
+  pages:
+  - [01-gdb, gdb, core, 1w, all, "build flags and optimised code, breakpoints, stepping, print/x/ptype, pretty-printers, watchpoints, threads, catch, commands, TUI and asm, Python, attach, gdbserver, record and rr; lldb command map"]
+  - [02-sanitizers, Sanitizers, brief, 1w, all, "ASan, UBSan, TSan, MSan, LSan: what each catches, flags, reading reports, cost"]
+  - [03-valgrind, Valgrind, brief, none, all, "memcheck, callgrind, cachegrind, massif"]
+  - [04-perf-and-profiling, perf and profiling, core, 1w, all, "perf stat/record/report, flame graphs, hardware counters, top-down analysis, linking counters to the roofline"]
+  - [05-core-dumps, Core dumps, brief, 4w, all, "enabling, loading in gdb, triage from a backtrace"]
+  - [06-embedded-debugging, Embedded debugging, brief, none, all, "JTAG/SWD, OpenOCD, hardware breakpoints, HardFault triage"]
+  - [07-compiler-debugging, Debugging compilers, core, 4w, compiler, "read after 13 and 14: -print-after-all, -debug-only, opt-bisect-limit, MLIR IR printing flags, mlir-opt and mlir-reduce repros, debugging a crashing pass"]
+  - [08-accelerator-debugging, Debugging accelerators, core, 4w, "kernel,runtime", "read after 11 and 12: AIE simulator and event trace, cuda-gdb, Nsight Systems and Compute, rocgdb, rocprof"]
+  - [09-other-tools, Other tools, brief, 4w, all, "strace, ltrace, objdump, nm, readelf, ldd, Compiler Explorer"]
+
+- id: 10-dl-fundamentals
+  title: Deep learning fundamentals
+  part: C — The ML domain
+  home: [number formats, quantization, collectives, LLM inference]
+  pages:
+  - [01-how-networks-learn, How neural networks learn, core, 1w, all, "forward pass, loss, backpropagation as the chain rule, optimisers (SGD, Adam), autograd"]
+  - [02-layers-and-ops, Layers and operators, brief, 1w, all, "linear, conv, norm, activation, attention ops and their FLOP and byte profiles"]
+  - [03-cnns, Convolutional networks, brief, 4w, all, "convolution, pooling, depthwise and pointwise, receptive field"]
+  - [04-transformers, Transformers, core, 72h, all, "attention, MHA/GQA/MQA/MLA, positional encodings, FFN, KV cache origin"]
+  - [05-model-graphs-and-export, Model graphs and export, brief, 4w, compiler, "ONNX, FX graphs, torch.export and core ATen"]
+  - [06-number-formats, Number formats, core, 72h, all, "FP32, TF32 (a compute mode), FP16, BF16, FP8 (E4M3/E5M2; OCP vs FNUZ), MX formats (E8M0 scale per 32), NVFP4 (E4M3 scale per 16), INT8, INT4; timeline"]
+  - [07-quantization, Quantisation, core, 1w, all, "symmetric vs asymmetric, per-tensor/channel/group, scales and zero points, PTQ vs QAT, GPTQ, AWQ, SmoothQuant"]
+  - [08-training-vs-inference, Training vs inference, brief, 4w, all, "memory for activations and optimiser state, mixed precision, why inference differs"]
+  - [09-llm-inference, LLM inference, core, 72h, all, "prefill (compute-bound) vs decode (memory-bound at small batch), KV cache size, batching, speculative decoding"]
+  - [10-llm-serving-systems, LLM serving systems, core, 1w, "runtime,kernel", "continuous batching, paged attention, chunked prefill, prefix caching, prefill/decode disaggregation; vLLM, SGLang, TensorRT-LLM internals"]
+  - [11-sparsity-and-moe, Sparsity and mixture of experts, brief, 4w, all, "structured vs unstructured sparsity, MoE routing, expert parallelism"]
+  - [12-distributed-and-collectives, Distributed execution and collectives, core, 1w, all, "data/tensor/pipeline/expert/context parallelism, ZeRO/FSDP, all-reduce and friends, ring vs tree, overlap"]
+  - [13-networking-for-ai, Networking for AI clusters, brief, 4w, runtime, "TCP vs RDMA, InfiniBand vs RoCE, NCCL topology awareness, scale-up vs scale-out fabrics"]
+
+- id: 11-accelerators
+  title: Accelerators and NPUs
+  part: C — The ML domain
+  home: [scratchpads, dataflow taxonomy, GPU architecture, AIE architecture]
+  pages:
+  - [01-why-accelerators, Why accelerators, brief, 1w, all, "efficiency, data reuse, specialisation, what CPUs waste"]
+  - [02-dataflow-taxonomy, Dataflow taxonomy, core, 1w, all, "weight-, output- and row-stationary, spatial vs temporal architectures"]
+  - [03-gpu-architecture, GPU architecture, core, 72h, all, "SMs, warps, SIMT, register file, shared memory, tensor cores, occupancy; AMD CUs, wave64, LDS, MFMA"]
+  - [04-aie-architecture, AI Engine architecture, core, 72h, all, "AIE vs AIE-ML/AIE2: VLIW vector core, local memory (32 vs 64 KB), locks (binary vs counting semaphores), streams, cascade, memory tiles (AIE-ML and later), shim tiles"]
+  - [05-xdna-npu, The XDNA NPU, core, 1w, all, "XDNA/XDNA2 in client SoCs, spatial vs temporal partitioning, runtime stack (public sources only)"]
+  - [06-tpu-and-systolic-arrays, TPUs and systolic arrays, core, 1w, all, "systolic matrix units, a TPU TensorCore (whole core) vs an NVIDIA Tensor Core (unit inside an SM), VMEM, ICI"]
+  - [07-scratchpads-vs-caches, Scratchpads vs caches, brief, 4w, all, "software-managed vs hardware-managed memory, explicit data movement"]
+  - [08-scale-up-and-scale-out, Scale-up and scale-out, brief, 4w, all, "NVLink domains vs networks, compute/communication overlap (links 10/12)"]
+
+- id: 12-parallel-programming
+  title: Parallel programming
+  part: C — The ML domain
+  home: [what a compute kernel is, CUDA model, Triton model]
+  pages:
+  - [01-models-overview, Parallel programming models, brief, 1w, all, "what a compute kernel is (vs the OS kernel), SIMD vs SIMT vs dataflow vs threads"]
+  - [02-cpu-parallelism, CPU parallelism, brief, 4w, all, "threads, OpenMP, intrinsics, thread pools"]
+  - [03-cuda-basics, CUDA basics, core, 72h, kernel, "grid/block/warp, memory spaces, coalescing, bank conflicts, occupancy, streams"]
+  - [04-cuda-patterns, CUDA patterns, core, 1w, kernel, "warp-shuffle reduction, scan, transpose, tiled shared-memory GEMM, softmax"]
+  - [05-triton, Triton, core, 72h, "kernel,compiler", "block programming model, masks, autotune, softmax, GEMM, FlashAttention forward"]
+  - [06-hip-and-rocm, HIP and ROCm, brief, 4w, kernel, "CUDA ↔ HIP mapping, wave64, LDS, rocprof"]
+  - [07-aie-programming, Programming the AI Engine, core, 1w, "kernel,compiler", "AIE kernel API, dataflow graphs, IRON (public mlir-aie), buffer descriptors"]
+
+- id: 13-compilers
+  title: Compilers
+  part: C — The ML domain
+  home: [SSA, compiler graph algorithms, loop transformations (tiling, fusion)]
+  pages:
+  - [01-pipeline-and-llvm-ir, Compiler pipeline and LLVM IR, core, 1w, compiler, "front end, middle end, back end; LLVM IR as a concrete anchor"]
+  - [02-frontend, Front ends, brief, none, compiler, "lexing, parsing, ASTs, semantic analysis"]
+  - [03-ir-design, IR design, brief, 4w, compiler, "trees vs linear vs graph IRs, levels of abstraction"]
+  - [04-cfg-and-ssa, Control flow graphs and SSA, core, 72h, compiler, "basic blocks, CFG, SSA construction with dominance frontiers, phi nodes, out-of-SSA"]
+  - [05-dataflow-analysis, Dataflow analysis, core, 1w, compiler, "lattices, fixpoints, liveness, reaching definitions, MLIR's dataflow framework"]
+  - [06-graph-algorithms-for-compilers, Graph algorithms for compilers, core, 1w, compiler, "dominator trees, liveness, interference graph colouring, DAG scheduling and critical path, interval graphs"]
+  - [07-scalar-optimizations, Scalar optimisations, core, 1w, compiler, "constant propagation, DCE, CSE/GVN, LICM, inlining, SROA, alias analysis"]
+  - [08-loop-analysis-and-dependence, Loop analysis and dependence, core, 1w, compiler, "loop canonical forms, SCEV, LCSSA, distance and direction vectors, GCD and Banerjee tests"]
+  - [09-loop-transformations, Loop transformations, core, 1w, "compiler,kernel", "tiling, interchange, fusion and fission, unrolling, software pipelining, polyhedral basics"]
+  - [10-vectorization, Vectorisation, brief, 4w, compiler, "loop vs SLP vectorisation, VPlan, cost models"]
+  - [11-instruction-selection, Instruction selection, brief, 4w, compiler, "SelectionDAG, GlobalISel, pattern matching"]
+  - [12-instruction-scheduling, Instruction scheduling, core, 1w, compiler, "list scheduling, VLIW slot packing, modulo scheduling (II, MRT)"]
+  - [13-register-allocation, Register allocation, core, 1w, compiler, "graph colouring theory, linear scan, LLVM's greedy allocator, spilling, coalescing, rematerialisation"]
+  - [14-llvm-in-practice, LLVM in practice, core, 4w, compiler, "pass manager, opt and llc, TableGen, an out-of-tree pass, Peano/llvm-aie"]
+  - [15-jit-and-aot, JIT and AOT compilation, brief, none, compiler, "trade-offs, ORC JIT, when ML compilers JIT"]
+
+- id: 14-mlir-ml-compilers
+  title: MLIR and ML compilers
+  part: C — The ML domain
+  home: [MLIR, bufferization, ML graph optimisations]
+  pages:
+  - [01-mlir-core, MLIR core concepts, core, 72h, compiler, "ops, regions, blocks, attributes, types, verification, why multi-level IR"]
+  - [02-dialects-tour, A tour of dialects, brief, 1w, compiler, "func, arith, scf, affine, linalg, tensor, memref, vector, gpu, tosa, stablehlo"]
+  - [03-ods-interfaces-traits, "ODS, interfaces and traits", brief, 4w, compiler, "defining ops in TableGen, interfaces, traits"]
+  - [04-rewriting-and-conversion, Rewriting and dialect conversion, core, 1w, compiler, "greedy pattern driver, dialect conversion and legality, type converters, PDLL"]
+  - [05-lowering-pipeline, The lowering pipeline, core, 72h, compiler, "graph → tensor → buffer → loops → vector → LLVM or target; trace one linalg.matmul"]
+  - [06-bufferization, Bufferization, core, 1w, compiler, "one-shot bufferization, in-place analysis, destination-passing style"]
+  - [07-tiling-and-fusion-in-mlir, Tiling and fusion in MLIR, core, 1w, compiler, "TilingInterface, producer–consumer fusion, the Transform dialect (links 13/09)"]
+  - [08-graph-level-optimizations, Graph-level optimisations, core, 1w, compiler, "operator fusion, layout propagation, constant folding, memory planning"]
+  - [09-mlir-aie-iron-air, "MLIR-AIE, IRON and AIR", core, 72h, compiler, "public flow from IRON/AIR to the AIE array; ObjectFIFOs; lowering to Peano"]
+  - [10-pytorch2-compile, PyTorch 2 compilation, core, 1w, compiler, "Dynamo, guards, graph breaks, AOTAutograd, Inductor, custom ops, torch.export"]
+  - [11-triton-compiler, The Triton compiler, brief, 4w, compiler, "Triton's MLIR pipeline, layouts, Gluon"]
+  - [12-iree-xla-tvm, "IREE, XLA and TVM", brief, 4w, compiler, "IREE, OpenXLA/StableHLO and sharding, TVM Relax/TensorIR/MetaSchedule (verify current status)"]
+  - [13-dynamic-shapes, Dynamic shapes, brief, 4w, compiler, "symbolic shapes, bucketing, recompilation"]
+  - [14-quantization-lowering, Lowering quantised models, brief, 4w, compiler, "QDQ patterns, requantisation folding (links 10/07)"]
+  - [15-data-tiling-and-ukernels, Data tiling and microkernels, brief, none, compiler, "linalg.pack/unpack, encodings, microkernels in IREE"]
+
+- id: 15-kernels-hpc
+  title: Kernels and HPC
+  part: C — The ML domain
+  home: [kernel optimisation method]
+  pages:
+  - [01-optimization-method, The optimisation method, core, 72h, kernel, "measure → roofline → find the bottleneck → fix → verify"]
+  - [02-tiling-and-blocking, Tiling and blocking for kernels, core, 1w, kernel, "cache, shared-memory and register tiling; choosing tile sizes"]
+  - [03-vectorization-and-registers, Vectorisation and register blocking, core, 1w, kernel, "micro-kernels, register pressure vs occupancy, intrinsics"]
+  - [04-data-movement, Data movement and double buffering, core, 72h, kernel, "layouts, packing, double buffering, async copies (cp.async, TMA), AIE ping-pong and BD chains"]
+  - [05-elementwise-and-fusion, Elementwise ops and fusion, brief, 4w, kernel, "memory-bound kernels, fusion, epilogues"]
+  - [06-reductions-and-softmax, Reductions and softmax, core, 72h, kernel, "tree reductions, warp shuffles, online softmax"]
+  - [07-normalization, LayerNorm and RMSNorm, brief, 4w, kernel, "Welford, fused norms"]
+  - [08-convolution, Convolution kernels, brief, 4w, kernel, "direct, im2col, Winograd, depthwise"]
+  - [09-attention-and-flashattention, Attention and FlashAttention, core, 72h, kernel, "tiling with online softmax, FA2/FA3 ideas, FlashDecoding (split-KV), paged attention kernels"]
+  - [10-quantized-kernels, Quantised kernels, core, 1w, kernel, "int8/int4 GEMM, zero points, accumulation width, W4A16, block-scaled GEMM"]
+  - [11-autotuning, Autotuning, brief, 4w, kernel, "search spaces, cost models, Triton autotune"]
+  - [12-gemm-naive-to-peak, "GEMM from naive to peak (capstone)", core, 72h, kernel, "every earlier technique applied to one GEMM, with numbers at each step; CPU, GPU and AIE views"]
+
+- id: 16-production-engineering
+  title: Production engineering
+  part: C — The ML domain
+  home: [testing, numerical validation, runbooks]
+  pages:
+  - [01-compiler-testing, Testing compilers, core, 4w, compiler, "lit and FileCheck, differential testing, fuzzing, llvm-reduce, mlir-reduce, creduce"]
+  - [02-numerical-validation, Numerical validation, core, 1w, all, "golden references, rtol/atol vs ULP, tolerance growth with K for bf16/fp8, NaN and denormal cases, bit-exact int8"]
+  - [03-performance-regression, Performance regression testing, brief, 4w, all, "warmup, variance, pinning, CI gates, comparing traces"]
+  - [04-code-review, Code review, brief, none, all, "reviewer checklist, RFCs, PR norms"]
+  - [05-runbook-new-op, "Runbook: bringing up a new op", brief, 4w, all, "ONNX op → MLIR → AIE kernel → runtime → validation"]
+  - [06-runbook-miscompile, "Runbook: triaging a miscompile", brief, 4w, compiler, "reduce, bisect passes, bisect commits"]
+  - [07-runbook-slow-kernel, "Runbook: triaging a slow kernel", brief, 4w, kernel, "roofline position, counters, traces"]
+  - [08-runbook-npu-hang, "Runbook: debugging an NPU hang", brief, 4w, runtime, "lock deadlocks, DMA descriptor errors, traces"]
+
+- id: 17-industry-landscape
+  title: Industry landscape
+  part: D — Career
+  home: [vendor landscape]
+  pages:
+  - [01-hardware-map, Hardware map, brief, 1w, all, "datacenter GPUs, TPUs and ASICs; client and edge NPUs (Hexagon, Apple ANE, Intel NPU, XDNA); startups"]
+  - [02-software-stacks, Software stacks, brief, 4w, all, "CUDA, ROCm, OpenXLA, IREE, TVM, Triton, PyTorch 2, ONNX Runtime, ExecuTorch, TensorRT, OpenVINO"]
+  - [03-trends, Trends, brief, 4w, all, "low-precision formats, kernel DSLs, MLIR adoption, chiplets, edge inference, where XDNA fits"]
+
+- id: 18-interview
+  title: Interview preparation
+  part: D — Career
+  home: [question banks, design rounds]
+  pages:
+  - [01-coding-rounds, Coding rounds, core, 72h, all, "choosing C++ or Python, the 45-minute structure, talking while coding, testing your code"]
+  - [02-cpp-question-bank, C++ question bank, brief, 1w, all, "questions linked to section 06 pages"]
+  - [03-python-question-bank, Python question bank, brief, 4w, all, "questions linked to 08/07"]
+  - [04-systems-coding-bank, Systems coding bank, core, 1w, all, "toy DCE, list scheduler, linear-scan allocator, pool allocator, LRU, thread-safe queue"]
+  - [05-design-rounds, Design rounds with rubrics, core, 72h, all, "8–10 prompts: NPU compiler, fusion pass, map a transformer, serve a 70B model, runtime allocator, read a slow trace; what a strong answer covers"]
+  - [06-behavioural-and-seniority, Behavioural and seniority signals, core, 72h, all, "STAR, ownership, ambiguity, influence, mentoring; how to sound senior (stories live in the private repo)"]
+  - [07-leveling, Leveling, brief, 4w, all, "level mapping across companies, what each level is expected to show"]
+  - [08-questions-to-ask, Questions to ask, brief, 72h, all, "questions for engineers, managers and recruiters"]
+
+- id: 19-effective-prompting
+  title: Effective prompting
+  part: D — Career
+  home: []
+  pages:
+  - [01-effective-prompting, Effective prompting, brief, none, all, "7 principles, copy-paste templates for engineering work, verifying AI output"]
