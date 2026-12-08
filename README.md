@@ -43,9 +43,9 @@ Requires Python 3.10+ with PyYAML, CMake 3.20+ and a C++20 compiler.
 |---|---|---|---|---|---|---|
 | [Foundations](01-foundations/README.md) | 10 | 0 | 10 | 0 | 0 | — |
 | [Computer architecture](02-computer-architecture/README.md) | 13 | 0 | 12 | 1 | 0 | — |
-| [Operating systems](03-os/README.md) | 14 | 14 | 0 | 0 | 0 | — |
-| [Embedded architecture](04-embedded-architecture/README.md) | 9 | 9 | 0 | 0 | 0 | — |
-| [Embedded software](05-embedded-software/README.md) | 5 | 5 | 0 | 0 | 0 | — |
+| [Operating systems](03-os/README.md) | 14 | 0 | 14 | 0 | 0 | — |
+| [Embedded architecture](04-embedded-architecture/README.md) | 9 | 0 | 9 | 0 | 0 | — |
+| [Embedded software](05-embedded-software/README.md) | 5 | 0 | 5 | 0 | 0 | — |
 | [C++](06-cpp/README.md) | 16 | 12 | 4 | 0 | 0 | — |
 | [Data structures and algorithms](07-dsa/README.md) | 15 | 13 | 2 | 0 | 0 | — |
 | [Build systems and large codebases](08-build-and-codebases/README.md) | 8 | 8 | 0 | 0 | 0 | — |
@@ -60,7 +60,7 @@ Requires Python 3.10+ with PyYAML, CMake 3.20+ and a C++20 compiler.
 | [Industry landscape](17-industry-landscape/README.md) | 3 | 3 | 0 | 0 | 0 | — |
 | [Interview preparation](18-interview/README.md) | 8 | 4 | 4 | 0 | 0 | — |
 | [Effective prompting](19-effective-prompting/README.md) | 1 | 1 | 0 | 0 | 0 | — |
-| **Total** | **189** | **140** | **48** | **1** | **0** | |
+| **Total** | **189** | **112** | **76** | **1** | **0** | |
 
 **Weakest pages (quiz these next):**
 - none tested yet

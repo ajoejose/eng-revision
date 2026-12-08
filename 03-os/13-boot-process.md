@@ -3,7 +3,7 @@ title: "Boot process"
 tier: brief
 crash: none
 roles: [all]
-status: stub          # stub → p0 → draft → reviewed
+status: p0            # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -16,16 +16,17 @@ last_verified: null   # for industry facts
 ## ⚡ 2-minute version
 <!-- p0:start -->
 **TL;DR**
-- TODO
-
-**Must-know numbers and formulas**
-- TODO (delete if none)
+- PC boot: firmware (**UEFI**) initialises hardware → **bootloader** (GRUB) loads the kernel and initramfs → kernel initialises → **init** (systemd) starts services.
+- Embedded boot: boot ROM → first-stage loader → **U-Boot** → Linux, or straight into an RTOS image.
+- Versal boot (verify against AMD docs): the platform management controller's ROM code loads the **PLM** from the boot image (PDI); the PLM configures PL, NoC, DDR and AI Engine, then loads **TF-A**, **U-Boot** and Linux on the Arm cores. Zynq/ZynqMP use an **FSBL** instead of the PLM.
+- **Device trees** describe embedded hardware to the kernel.
+- Secure boot verifies signatures at each stage.
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
-1. *TODO question?* — TODO answer
-2. *TODO question?* — TODO answer
-3. *TODO question?* — TODO answer
+1. *Steps of a Linux PC boot?* — UEFI firmware, bootloader, kernel with initramfs, init (systemd) and user space.
+2. *What is a device tree?* — A data structure describing the hardware (addresses, interrupts, clocks) so one kernel binary can run on many boards.
+3. *How does Versal's boot differ from ZynqMP's?* — Versal uses the PLM, run by the platform management controller, to load and configure everything; ZynqMP uses an FSBL on the Arm cores (verify details).
 
 </details>
 <!-- p0:end -->
@@ -53,7 +54,11 @@ TODO (one comparison table)
 TODO
 
 ## Recall
-- Q:: TODO ;; A:: TODO
+- Q:: What does the bootloader do? ;; A:: Loads the kernel (and initramfs, device tree) into memory and jumps to it.
+- Q:: What is initramfs? ;; A:: An early root file system used to load drivers and mount the real root.
+- Q:: Common embedded bootloader? ;; A:: U-Boot.
+- Q:: What does secure boot do? ;; A:: Verifies each boot stage's signature before running it.
+- Q:: What is TF-A? ;; A:: Trusted Firmware-A: secure-world firmware on Arm application processors.
 
 ## You can now…
 - [ ] TODO

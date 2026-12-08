@@ -3,7 +3,7 @@ title: "Peripherals and protocols"
 tier: brief
 crash: none
 roles: [all]
-status: stub          # stub → p0 → draft → reviewed
+status: p0            # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -16,16 +16,17 @@ last_verified: null   # for industry facts
 ## ⚡ 2-minute version
 <!-- p0:start -->
 **TL;DR**
-- TODO
-
-**Must-know numbers and formulas**
-- TODO (delete if none)
+- Common peripherals: **timers** (PWM, capture, periodic interrupts), GPIO, ADC, watchdog.
+- **UART**: asynchronous, two wires, baud rate agreed in advance. **SPI**: synchronous, full duplex, clock + MOSI/MISO + chip select, fast. **I2C**: two wires (SDA/SCL), addressed, multi-device, slower.
+- **CAN**: robust multi-master bus for automotive and industrial use with priority arbitration.
+- Wireless and IoT: **BLE** for low-power short range; **MQTT** for publish/subscribe messaging over TCP.
+- Low power: sleep modes, clock gating and waking on interrupts; choose the deepest sleep the latency allows.
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
-1. *TODO question?* — TODO answer
-2. *TODO question?* — TODO answer
-3. *TODO question?* — TODO answer
+1. *SPI vs I2C?* — SPI is faster and full duplex but needs a chip-select line per device; I2C uses two wires with addresses for many devices but is slower and half duplex.
+2. *What does a watchdog do?* — Resets the system if software stops refreshing it, recovering from hangs.
+3. *How does CAN resolve collisions?* — Bitwise arbitration on the identifier: the lowest ID (highest priority) wins without corrupting the frame.
 
 </details>
 <!-- p0:end -->
@@ -53,7 +54,11 @@ TODO (one comparison table)
 TODO
 
 ## Recall
-- Q:: TODO ;; A:: TODO
+- Q:: UART wires? ;; A:: TX and RX (plus ground).
+- Q:: What is PWM? ;; A:: Pulse-width modulation: a digital signal whose duty cycle encodes a value.
+- Q:: What is MQTT? ;; A:: A lightweight publish/subscribe messaging protocol over TCP.
+- Q:: Why use BLE? ;; A:: Low-power short-range wireless communication.
+- Q:: I2C lines? ;; A:: SDA (data) and SCL (clock).
 
 ## You can now…
 - [ ] TODO

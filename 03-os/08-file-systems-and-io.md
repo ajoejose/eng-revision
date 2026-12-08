@@ -3,7 +3,7 @@ title: "File systems and I/O"
 tier: brief
 crash: none
 roles: [all]
-status: stub          # stub → p0 → draft → reviewed
+status: p0            # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -16,16 +16,17 @@ last_verified: null   # for industry facts
 ## ⚡ 2-minute version
 <!-- p0:start -->
 **TL;DR**
-- TODO
-
-**Must-know numbers and formulas**
-- TODO (delete if none)
+- Files are **inodes** (metadata + block pointers); directories map names to inodes.
+- The **VFS** gives one interface over many file systems; the **page cache** keeps file data in RAM.
+- **Journaling** writes metadata (or data) changes to a log first so crashes don't corrupt the file system.
+- I/O models: blocking, non-blocking, multiplexed (**epoll**), and asynchronous (**io_uring**: submission and completion rings shared with the kernel).
+- **Zero-copy** (sendfile, mmap, splice) avoids copying data through user space.
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
-1. *TODO question?* — TODO answer
-2. *TODO question?* — TODO answer
-3. *TODO question?* — TODO answer
+1. *Why is io_uring faster?* — Requests and completions go through shared ring buffers, batching many operations per syscall or none at all with polling.
+2. *What does journaling protect against?* — Inconsistent metadata after a crash in the middle of an update.
+3. *What is the page cache?* — Kernel memory caching file contents, so repeated reads avoid disk and writes can be deferred.
 
 </details>
 <!-- p0:end -->
@@ -53,7 +54,11 @@ TODO (one comparison table)
 TODO
 
 ## Recall
-- Q:: TODO ;; A:: TODO
+- Q:: What is an inode? ;; A:: A file's metadata and pointers to its data blocks.
+- Q:: What does epoll do? ;; A:: Waits efficiently for readiness events on many file descriptors.
+- Q:: What is O_DIRECT? ;; A:: I/O that bypasses the page cache.
+- Q:: What does fsync do? ;; A:: Flushes a file's dirty data and metadata to stable storage.
+- Q:: Example zero-copy call? ;; A:: sendfile.
 
 ## You can now…
 - [ ] TODO
