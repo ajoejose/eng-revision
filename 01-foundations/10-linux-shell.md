@@ -3,7 +3,7 @@ title: "Linux shell and environment"
 tier: brief
 crash: 4w
 roles: [all]
-status: stub          # stub → p0 → draft → reviewed
+status: p0            # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -16,16 +16,17 @@ last_verified: null   # for industry facts
 ## ⚡ 2-minute version
 <!-- p0:start -->
 **TL;DR**
-- TODO
-
-**Must-know numbers and formulas**
-- TODO (delete if none)
+- The shell runs programs and connects them: `|` pipes output to input, `>` / `>>` redirect to files, `2>&1` merges stderr.
+- Find and filter: `grep`/`rg` for text, `find` for files, `xargs` to pass results on, `sort | uniq -c` to count.
+- Environment variables (`PATH`, `LD_LIBRARY_PATH`) control which programs and libraries are found; `export` makes them visible to children.
+- Remote work: `ssh` with keys, `tmux` to keep sessions alive, `rsync` to copy efficiently.
+- **Docker** packages a toolchain into an image so builds are reproducible; mount your source with `-v`.
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
-1. *TODO question?* — TODO answer
-2. *TODO question?* — TODO answer
-3. *TODO question?* — TODO answer
+1. *How do you find which process uses a port?* — `ss -ltnp` (or `lsof -i :PORT`).
+2. *What does `2>&1` do?* — Redirects stderr to wherever stdout currently goes.
+3. *Why use tmux on a remote machine?* — The session survives disconnects, so long builds keep running.
 
 </details>
 <!-- p0:end -->
@@ -53,7 +54,11 @@ TODO (one comparison table)
 TODO
 
 ## Recall
-- Q:: TODO ;; A:: TODO
+- Q:: Count occurrences of each line in a file? ;; A:: sort file | uniq -c | sort -rn.
+- Q:: What does LD_LIBRARY_PATH do? ;; A:: Adds directories for the dynamic loader to search for shared libraries.
+- Q:: Difference between > and >>? ;; A:: > overwrites the file; >> appends.
+- Q:: Run a command over every file find returns? ;; A:: find … -print0 | xargs -0 cmd (or find … -exec cmd {} +).
+- Q:: How do you make a build reproducible across machines? ;; A:: Pin the toolchain in a Docker image (or similar) and build inside it.
 
 ## You can now…
 - [ ] TODO
