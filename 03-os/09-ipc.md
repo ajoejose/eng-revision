@@ -3,7 +3,7 @@ title: "Inter-process communication"
 tier: brief
 crash: none
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Inter-process communication
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** pipes, shared memory, message queues, sockets, signals
+> **Prereqs:** [processes and threads](02-processes-and-threads.md) · **Home of:** inter-process communication · **Used by:** [file systems and I/O](08-file-systems-and-io.md), [LLM serving systems](../10-dl-fundamentals/10-llm-serving-systems.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -36,22 +36,40 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+Processes are isolated by design; IPC is how they cooperate. Serving systems (a Python front end talking to an inference engine), compiler drivers spawning tools, and runtimes sharing buffers with daemons all pick an IPC mechanism, and the choice decides copies, latency and failure behaviour.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+```
+copies through the kernel:  pipe / FIFO / socket / message queue     simple, ~µs, kernel buffers
+no copies:                   shared memory (mmap)                     fastest, needs your own sync
+notifications only:          signals, eventfd, futex                  wake-ups, no data
+```
 
 ## Core concepts
-TODO
+- **Pipes**: `pipe(fd)` unidirectional byte stream between related processes (shell `|`); blocking when full/empty; **FIFOs** (`mkfifo`) for unrelated processes.
+- **Sockets**: Unix domain (`AF_UNIX`, local, fast, can pass file descriptors with `SCM_RIGHTS` and credentials) or TCP/UDP (across machines). Stream vs datagram.
+- **Message queues**: POSIX `mq_open` (message boundaries, priorities); System V queues (legacy).
+- **Shared memory**: POSIX `shm_open` + `ftruncate` + `mmap(MAP_SHARED)`, or `memfd_create`; anonymous `MAP_SHARED` across `fork`. Synchronise with process-shared mutexes (`PTHREAD_PROCESS_SHARED`), semaphores, futexes or lock-free ring buffers.
+- **Signals**: `kill`, `sigaction`; SIGKILL/SIGSTOP can't be caught; handlers must use only async-signal-safe functions (set a flag or write to a self-pipe/eventfd). `signalfd` turns signals into readable events.
+- **eventfd / futex**: lightweight wake-ups; futex is the kernel primitive under pthread mutexes.
+- **Higher level**: gRPC/protobuf, ZeroMQ, D-Bus, shared-memory transports (Plasma/Arrow, CUDA IPC handles for GPU memory between processes).
+- **Choosing**: bulk data on one machine → shared memory; request/response → Unix sockets or RPC; streaming between tools → pipes; across machines → TCP/RDMA.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+Inference stacks often split into processes (a Python server, a native engine, a device daemon); passing large tensors through sockets costs copies, so they share buffers through shared memory or exported device buffer handles (dma-buf file descriptors passed over Unix sockets on Linux) and only send small control messages.
 
 ## Across the industry
-TODO (one comparison table)
+| System | IPC |
+|---|---|
+| vLLM / SGLang | ZeroMQ / shared memory between API server and engine processes |
+| PyTorch multiprocessing | shared memory tensors, CUDA IPC handles |
+| Chrome | Mojo over platform channels + shared memory |
+| Linux graphics/accelerators | dma-buf fds passed over Unix sockets |
 
 ## Gotchas
-TODO
+- Writing to a pipe whose reader exited raises SIGPIPE (kills the writer by default).
+- Shared memory needs explicit cleanup (`shm_unlink`) or it outlives the processes.
+- Non-async-signal-safe calls (malloc, printf) in signal handlers cause rare deadlocks.
 
 ## Recall
 - Q:: What is a named pipe? ;; A:: A FIFO special file that unrelated processes can open.
@@ -61,7 +79,11 @@ TODO
 - Q:: Which signal can't be caught? ;; A:: SIGKILL (and SIGSTOP).
 
 ## You can now…
-- [ ] TODO
+- [ ] Choose an IPC mechanism from data size, latency and topology
+- [ ] Set up POSIX shared memory with a process-shared lock
+- [ ] Write signal handling safely with flags or signalfd
 
 ## References
-TODO
+- Kerrisk, *The Linux Programming Interface*, chapters 43–57
+- man pipe(7), unix(7), shm_overview(7), signal(7)
+- Linux kernel documentation: dma-buf sharing
