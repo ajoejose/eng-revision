@@ -3,7 +3,7 @@ title: "C++ question bank"
 tier: brief
 crash: 1w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # C++ question bank
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** questions linked to section 06 pages
+> **Prereqs:** the [C++ section](../06-cpp/README.md) · **Home of:** C++ interview question bank · **Used by:** [coding rounds](01-coding-rounds.md), [systems coding bank](04-systems-coding-bank.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -36,22 +36,57 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+Compiler, kernel and runtime roles almost always include a C++ deep dive. Questions repeat across companies; this page groups them by topic and points to the page that answers each in depth.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+Answer every C++ question in three beats: **definition → tiny example → pitfall or cost.** Then stop and let them probe.
 
 ## Core concepts
-TODO
+**Object lifetime and RAII** ([03](../06-cpp/03-classes-and-raii.md))
+- Rule of 0/3/5? When do you write a destructor?
+- Implement `unique_ptr` (move-only, deleter) and a simple `shared_ptr` (control block, atomic count).
+- What happens if a constructor throws?
+
+**Move semantics** ([04](../06-cpp/04-value-categories-and-move.md))
+- lvalue vs xvalue vs prvalue; what `std::move` actually does (a cast).
+- Why mark move constructors `noexcept`? (vector reallocation uses move only if it can't throw.)
+- Guaranteed copy elision (C++17).
+
+**Object model and ABI** ([05](../06-cpp/05-object-model-and-abi.md))
+- How virtual dispatch works (vptr, vtable); cost; object size with/without virtuals.
+- Why virtual destructors; object slicing; multiple inheritance layout.
+
+**Templates** ([07](../06-cpp/07-templates-and-generic-code.md), [08](../06-cpp/08-compile-time-programming.md))
+- SFINAE vs concepts; CRTP; variadic templates and fold expressions; `if constexpr`.
+
+**Concurrency** ([09](../06-cpp/09-memory-model-and-atomics.md), [10](../06-cpp/10-concurrency-library.md))
+- Thread-safe queue with mutex and condition variable.
+- acquire/release vs seq_cst; what a data race is; false sharing.
+
+**STL** ([11](../06-cpp/11-stl-internals.md))
+- vector growth and iterator invalidation; `unordered_map` internals; `map` as red-black tree; `emplace_back` vs `push_back`.
+
+**UB and performance** ([13](../06-cpp/13-undefined-behaviour-and-performance.md))
+- Find the bug: signed overflow in a loop, strict aliasing via casts, dangling `string_view`, uninitialised reads.
+- Why UB lets the compiler optimise; `-fsanitize=address,undefined`.
+
+**Live-coding favourites:** vector, `unique_ptr`, LRU cache, thread-safe queue / thread pool, ring buffer, string split, small matrix class with operator overloading, memory pool allocator.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+Expect probes that connect C++ to the job: "How would you write a kernel-launch API that's type-safe over dtypes?" (templates, concepts, tag dispatch), "How does MLIR avoid RTTI?" (LLVM-style `isa`/`dyn_cast` with `classof`), "Why are MLIR types compared by pointer?" (uniquing in a context).
 
 ## Across the industry
-TODO (one comparison table)
+| Company type | C++ emphasis |
+|---|---|
+| Compilers (LLVM/MLIR teams) | templates, LLVM idioms, performance of data structures |
+| GPU/NPU runtime | concurrency, memory ordering, ABI, RAII for device resources |
+| HFT / low latency | cache, allocation, UB, assembly |
+| Big tech generalist | STL, RAII, smart pointers, design |
 
 ## Gotchas
-TODO
+- Don't recite the standard; give the mental model and one example.
+- Say "I'd check cppreference" for edge details rather than guessing.
+- In live coding, compile in your head: const-correctness, `noexcept`, includes.
 
 ## Recall
 - Q:: What is the rule of zero? ;; A:: Let RAII members manage resources and declare no special members.
@@ -61,7 +96,11 @@ TODO
 - Q:: What does std::weak_ptr solve? ;; A:: Reference cycles with shared_ptr.
 
 ## You can now…
-- [ ] TODO
+- [ ] Answer each topic's core question in definition → example → pitfall form
+- [ ] Write unique_ptr, vector and a thread-safe queue from memory
+- [ ] Link a C++ question to NPU compiler or runtime work
 
 ## References
-TODO
+- cppreference.com
+- Scott Meyers, *Effective Modern C++*
+- LLVM Coding Standards and Programmer's Manual

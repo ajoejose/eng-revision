@@ -3,7 +3,7 @@ title: "Layers and operators"
 tier: brief
 crash: 1w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Layers and operators
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** linear, conv, norm, activation, attention ops and their FLOP and byte profiles
+> **Prereqs:** [how networks learn](01-how-networks-learn.md), [performance models](../02-computer-architecture/10-performance-models.md) · **Home of:** op classes and their FLOP/byte profiles · **Used by:** [transformers](04-transformers.md), [elementwise and fusion](../15-kernels-hpc/05-elementwise-and-fusion.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -40,22 +40,48 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+A model is a graph of a few op classes. Knowing each class's FLOPs and bytes tells you, before profiling, which ops are compute-bound, which are memory-bound and where fusion pays.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+Sort every op by arithmetic intensity (FLOPs per byte):
+```
+high AI (compute-bound)     matmul, conv, attention QK^T / PV (large shapes)
+low AI (memory-bound)       elementwise, norms, softmax, reductions
+zero AI (pure movement)     reshape, transpose, concat, gather, KV-cache copy
+```
+Compute-bound ops want good tiling; memory-bound ops want fusion.
 
 ## Core concepts
-TODO
+| Op | FLOPs | Bytes (BF16) | AI |
+|---|---|---|---|
+| Linear, batch B, K→N | 2·B·K·N | 2(BK + KN + BN) | ≈ B for B ≪ K, N |
+| Conv (output H·W·Cout, kernel R·S·Cin) | 2·H·W·Cout·R·S·Cin | inputs + weights + outputs | high |
+| Elementwise (n values, 1 in 1 out) | ~n | 4n | ~0.25 |
+| LayerNorm / RMSNorm | ~5–8 per element | read + write | ~1 |
+| Softmax over row of n | ~5n (max, sub, exp, sum, div) | read + write | ~1 |
+
+- **Linear** = matmul + bias; with batch 1 (decode) AI ≈ 1, so it's bandwidth-bound: the reason LLM decode is memory-bound.
+- **Convolution** = matmul in disguise (im2col, or implicit GEMM); depthwise convs have low AI.
+- **Normalisation** (BatchNorm, LayerNorm, RMSNorm): reductions for mean/variance, then elementwise scale. BatchNorm folds into the preceding conv at inference.
+- **Activations**: ReLU, GELU, SiLU/SwiGLU; transcendental ones need approximations on NPUs (LUTs, polynomials).
+- **Attention**: QKᵀ (matmul), softmax (reduction), PV (matmul); FlashAttention fuses all three.
+- **Embedding / gather**: lookups, pure memory traffic. **Data movement**: transposes and layout changes can be eliminated by the compiler with layout propagation.
+- **Epilogue fusion**: bias + activation + quantise inside the matmul's output loop, saving a full read and write of the output.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+On an NPU the split is stark: matmuls run on the vector/matrix units at high utilisation, while softmax, norms and GELU often dominate time unless fused, because each one is a full trip through memory tiles and DMA. Op-level FLOP and byte counts are the first thing to compute when a model is slower than expected.
 
 ## Across the industry
-TODO (one comparison table)
+| Platform | How memory-bound ops are handled |
+|---|---|
+| NVIDIA | fused kernels (cuDNN, TensorRT, Triton from torch.compile) |
+| TPU | XLA fusion into the producing/consuming op |
+| AIE/XDNA | fused kernels per tile; vector units for elementwise |
 
 ## Gotchas
-TODO
+- FLOP counts use 2 per multiply-accumulate.
+- Reshape is free only if no data actually moves; transposes usually move.
+- Small-batch linear layers are bandwidth-bound regardless of FLOPs.
 
 ## Recall
 - Q:: FLOPs of a linear layer for batch B? ;; A:: 2·B·K·N.
@@ -65,7 +91,11 @@ TODO
 - Q:: What is an epilogue? ;; A:: Work fused at the end of a matmul kernel, such as bias, activation or quantisation.
 
 ## You can now…
-- [ ] TODO
+- [ ] Compute FLOPs, bytes and AI for linear, conv, elementwise and softmax
+- [ ] Predict which ops in a model are memory-bound
+- [ ] Explain epilogue fusion and why it pays
 
 ## References
-TODO
+- Williams, Waterman and Patterson, Roofline (CACM 2009)
+- Dao et al., FlashAttention (2022)
+- NVIDIA Deep Learning Performance Guide

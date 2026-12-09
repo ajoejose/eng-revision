@@ -3,7 +3,7 @@ title: "Concurrency library"
 tier: brief
 crash: 1w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Concurrency library
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** thread/jthread, mutex, condition_variable, latch/barrier/semaphore, future, std::execution
+> **Prereqs:** [memory model and atomics](09-memory-model-and-atomics.md), [classes and RAII](03-classes-and-raii.md) · **Home of:** C++ threads, locks and sync primitives · **Used by:** [CPU parallelism](../12-parallel-programming/02-cpu-parallelism.md), [deadlocks](../03-os/05-deadlocks.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -36,22 +36,60 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+Before C++11 every platform had its own thread API (pthreads, Win32). The standard library gives portable threads, locks and synchronisation built on the C++ memory model, with RAII to make unlocking automatic.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+Three layers, from low to high:
+```
+atomics (lock-free, memory_order)          → page 09
+mutexes + condition_variable, latch/barrier → shared state with blocking
+futures, async, std::execution              → pass results, compose async work
+```
+Pick the highest layer that is fast enough.
 
 ## Core concepts
-TODO
+**Threads.** `std::thread t(f, args...)` must be `join()`ed or `detach()`ed before destruction, or `std::terminate` runs. `std::jthread` (C++20) joins in its destructor and passes a `std::stop_token` the function can poll.
+
+**Locks.**
+```cpp
+std::mutex m;
+{ std::lock_guard g(m); ++counter; }          // simplest
+std::unique_lock u(m);                         // movable, unlockable, needed by condition_variable
+std::scoped_lock s(m1, m2);                    // locks several without deadlock (C++17)
+std::shared_mutex rw; std::shared_lock r(rw);  // many readers, one writer
+```
+
+**Waiting for a condition.**
+```cpp
+std::condition_variable cv; bool ready = false;
+// waiter
+std::unique_lock lk(m); cv.wait(lk, [&]{ return ready; });   // predicate handles spurious wakeups
+// notifier
+{ std::lock_guard g(m); ready = true; } cv.notify_one();
+```
+
+**C++20 primitives.** `std::latch` (count down once, then everyone proceeds), `std::barrier` (reusable per phase, optional completion function), `std::counting_semaphore` (limit concurrent access), `atomic<T>::wait/notify` (futex-like blocking on an atomic).
+
+**Results across threads.** `std::promise` sets a value; its `std::future` gets it (blocking). `std::async(std::launch::async, f)` runs f on a new thread and returns a future; the future's destructor blocks until done.
+
+**C++26 `std::execution`.** Senders describe work, schedulers say where it runs, and algorithms (`then`, `when_all`, `let_value`) compose them without blocking threads.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+Host-side runtimes (compiling kernels in parallel, submitting work to the NPU via XRT, waiting on completion) use exactly these pieces: a thread pool for compilation, a condition variable or future to wait for device completion, and a mutex around shared caches of compiled kernels.
 
 ## Across the industry
-TODO (one comparison table)
+| Need | C++ standard | Elsewhere |
+|---|---|---|
+| Parallel loops | `std::for_each(std::execution::par, …)` | OpenMP, TBB |
+| Task graphs | `std::execution` (C++26) | TBB flow graph, Taskflow |
+| GPU streams | none | CUDA streams and events |
 
 ## Gotchas
-TODO
+- Always wait on a condition variable with a predicate; spurious wakeups happen.
+- Notify after changing the shared state under the lock, or the waiter can miss it.
+- `std::async` with the default policy may run lazily on the calling thread.
+- Lock ordering prevents deadlock; `scoped_lock` handles it for you.
+- A thread per small task is slow; use a pool.
 
 ## Recall
 - Q:: What happens if a joinable std::thread is destroyed? ;; A:: std::terminate.
@@ -61,7 +99,11 @@ TODO
 - Q:: What is a stop_token? ;; A:: A handle a jthread's function checks to see if stop was requested.
 
 ## You can now…
-- [ ] TODO
+- [ ] Write a producer–consumer queue with mutex and condition_variable
+- [ ] Choose between latch, barrier, semaphore and future for a given sync problem
+- [ ] Explain jthread's stop_token cancellation
 
 ## References
-TODO
+- cppreference: Thread support library
+- Anthony Williams, *C++ Concurrency in Action* (2nd ed.)
+- P2300 std::execution

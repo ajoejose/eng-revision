@@ -3348,7 +3348,7 @@ How to use: answer every question in Part 1 out loud first. Then check Part 2. R
 - Custom accelerators: **Google TPU**, **AWS Trainium/Inferentia**, Microsoft Maia, Meta MTIA.
 - Startups: **Cerebras** (wafer-scale), **Groq** (deterministic LPU), **Tenstorrent** (RISC-V + Tensix cores), SambaNova, and others.
 - Client and edge NPUs: **AMD XDNA** (Ryzen AI), **Intel NPU** (Core Ultra), **Qualcomm Hexagon**, **Apple Neural Engine**.
-- Status changes fast: check dates before quoting any of this (Last verified: not yet).
+- Status changes fast: check dates before quoting any of this (Last verified: Dec 2026).
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
