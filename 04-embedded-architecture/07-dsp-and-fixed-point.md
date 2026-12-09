@@ -3,7 +3,7 @@ title: "DSP extensions and fixed-point"
 tier: brief
 crash: none
 roles: [kernel]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # DSP extensions and fixed-point
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** Cortex-M DSP extension, Helium/MVE (Armv8.1-M only), fixed-point arithmetic, saturation, CMSIS-DSP/CMSIS-NN
+> **Prereqs:** [number systems](../01-foundations/01-number-systems.md), [Arm Cortex family](02-arm-cortex-family.md) · **Home of:** DSP extensions and fixed-point arithmetic · **Used by:** [quantisation](../10-dl-fundamentals/07-quantization.md), [quantised kernels](../15-kernels-hpc/10-quantized-kernels.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -39,22 +39,39 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+Audio, sensor, motor-control and small ML workloads run on microcontrollers without big FPUs or accelerators. DSP instructions and fixed-point arithmetic deliver several times the throughput of plain C on the same core, using the same ideas as int8 NPUs.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+```
+Q15 × Q15 → Q30 (in 32-bit) → round → >> 15 → saturate → Q15
+SIMD within a register: one 32-bit register = two int16 or four int8 lanes
+SMLAD: acc += a.lo*b.lo + a.hi*b.hi   (dual 16-bit MAC in one cycle)
+```
 
 ## Core concepts
-TODO
+- **Cortex-M DSP extension** (M4, M7, M33, M35P): packed SIMD (`SADD16`, `UADD8`), dual MACs (`SMLAD`, `SMUAD`), saturating ops (`QADD`, `SSAT`, `USAT`), single-cycle 32×32 MAC (`SMLAL`).
+- **Helium / MVE** (Armv8.1-M: M55, M85, M52): 128-bit vectors (8×int16, 16×int8, 4×FP32, FP16) with beat-wise execution, predication and loop tails; several times faster ML/DSP than the DSP extension.
+- **FPU**: single-precision on M4F/M33; double on some M7s; still, fixed point often wins on energy and determinism.
+- **Fixed-point rules**: choose Q format from value range; widen before multiply; round (add half LSB) before shifting; saturate on narrowing; track scale through every operation (like quantisation scales).
+- **CMSIS-DSP**: filters (FIR, IIR biquad), FFT, matrix ops, statistics, in Q7/Q15/Q31/F32 variants.
+- **CMSIS-NN**: int8/int16 conv, depthwise conv, fully connected, pooling, softmax, following TFLite Micro's quantisation spec (per-channel scales, requant with multiplier + shift).
+- **Micro NPUs**: Arm Ethos-U55/U65/U85 attached to Cortex-M, compiled with Vela from TFLite models.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+The int8 pipeline on an MCU with CMSIS-NN (int32 accumulate, multiplier + shift requantisation, saturation to int8) is exactly what AIE-ML kernels do with wider vectors and shift-round-saturate instructions. Fixed-point reasoning (ranges, shifts, overflow) carries over directly from embedded work to NPU kernels.
 
 ## Across the industry
-TODO (one comparison table)
+| Platform | DSP/ML acceleration |
+|---|---|
+| Cortex-M4/M7/M33 | DSP extension + CMSIS-DSP/NN |
+| Cortex-M55/M85 | Helium + Ethos-U |
+| TI C6000, Cadence Tensilica, CEVA | VLIW DSPs for audio/vision/baseband |
+| AMD AIE | VLIW SIMD tiles (DSP-style, scaled up) |
 
 ## Gotchas
-TODO
+- Q-format mismatch (adding Q15 to Q14 without alignment) gives silently wrong results.
+- Saturation hides overflow: outputs look plausible but clipped; check ranges.
+- Compilers rarely emit DSP-extension instructions from plain C; use CMSIS intrinsics or libraries.
 
 ## Recall
 - Q:: What does SMLAD do? ;; A:: Dual 16-bit multiply with accumulate into 32 bits (DSP extension).
@@ -64,7 +81,11 @@ TODO
 - Q:: Why fixed point on MCUs? ;; A:: No or slow FPU, and integer math is cheaper in energy and cycles.
 
 ## You can now…
-- [ ] TODO
+- [ ] Do Q15 multiply-accumulate with rounding and saturation
+- [ ] Compare the DSP extension and Helium
+- [ ] Map CMSIS-NN's int8 pipeline to an NPU's quantised kernel
 
 ## References
-TODO
+- Arm CMSIS-DSP and CMSIS-NN documentation
+- Arm Helium (MVE) programmer's guide
+- Arm Ethos-U and Vela compiler documentation
