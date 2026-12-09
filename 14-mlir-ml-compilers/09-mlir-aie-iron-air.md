@@ -3,7 +3,7 @@ title: "MLIR-AIE, IRON and AIR"
 tier: core
 crash: 72h
 roles: [compiler]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # MLIR-AIE, IRON and AIR
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** public flow from IRON/AIR to the AIE array; ObjectFIFOs; lowering to Peano
+> **Prereqs:** [AIE architecture](../11-accelerators/04-aie-architecture.md), [AIE programming](../12-parallel-programming/07-aie-programming.md), [lowering pipeline](05-lowering-pipeline.md) · **Home of:** the public MLIR-AIE toolchain · **Used by:** [XDNA](../11-accelerators/05-xdna-npu.md), portfolio work
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -34,22 +34,71 @@ last_verified: null   # for industry facts
 ---
 
 ## Why it exists
-TODO
+
+The AI Engine needs a compiler that can express its physical structure (tiles, memories, DMAs, locks, routes) and also raise the abstraction so people don't hand-write every lock. AMD's open-source **mlir-aie** does this with MLIR dialects, a Python programming layer (**IRON**), and a higher-level flow (**AIR**). Because it's public, it's the safe way to show your AIE expertise in a portfolio and in interviews.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+
+Three layers of blueprints. The lowest (the `aie` dialect) is the electrician's wiring diagram: every wire and switch. The middle (ObjectFIFOs, IRON) is the architect's plan: "this room feeds that room", with wiring generated. The top (AIR from linalg) is the client's brief: "compute this", with the architect's plan derived for them.
+
+```
+ AIR / linalg (what to compute)  ─┐
+ IRON Python (workers + ObjectFIFOs + runtime sequence) ─┤
+                                  ↓
+ aie dialect: tiles, buffers, locks, DMA BDs, stream flows, core bodies
+                                  ↓
+ configuration (CDO / transaction binaries) + core code via Peano (llvm-aie) or vendor compiler
+                                  ↓
+ XRT runtime on the host (amdxdna driver on Ryzen AI)
+```
+
+**Where the analogy breaks:** you often mix layers: a high-level design with a hand-written kernel, or low-level DMA tweaks under an IRON design.
 
 ## Core concepts
-TODO
+
+### 1. The `aie` dialect (physical level)
+Ops for `aie.tile(col, row)`, `aie.buffer`, `aie.lock`, `aie.core` (region with the core's code), `aie.flow` / packet flows for stream routes, DMA ops and buffer descriptors, and shim DMA allocations. It describes exactly what the hardware will be configured to do.
+
+### 2. ObjectFIFOs (data-movement abstraction)
+`aie.objectfifo` declares a producer tile, consumer tiles, depth and element type. Cores use acquire/release on it. A lowering pass generates buffers, locks, DMA programs and routes, including broadcast to several consumers and multi-dimensional access patterns (reshaping data in flight through memory tiles).
+
+### 3. IRON (Python programming layer)
+Python APIs to declare workers (kernels placed on tiles), ObjectFIFOs between them, and a **runtime sequence** describing host-side transfers (shapes, strides of DDR buffers). It emits mlir-aie IR and drives compilation. Its API has evolved between releases; follow the current programming guide.
+
+### 4. AIR (mlir-air)
+Raises the level further: starting from tiled linalg/scf code with asynchronous constructs (herds of tiles, segments, DMA ops as async tokens), AIR lowers to mlir-aie, making more mapping decisions automatically (verify current scope and status).
+
+### 5. Core compilation and runtime
+Core code is compiled by **Peano** (llvm-aie, open-source LLVM back end) or AMD's proprietary AIE compiler. Hosts run designs through **XRT**; on Ryzen AI the **amdxdna** driver executes them on the NPU.
+
+### Running example: GEMM in the public flow
+IRON design: memory-tile ObjectFIFOs split A and B into tiles and broadcast them across a 2-D group of compute tiles; each worker calls a vectorised matmul kernel (AIE API) accumulating its C tile; output ObjectFIFOs join results through memory tiles to the shim; the runtime sequence streams the full matrices from host buffers with appropriate strides. The repository's programming examples include matrix-multiply designs you can study and extend (portfolio material).
+
+> Syntax note: MLIR's textual syntax and pass names change between releases; examples follow recent upstream and should be checked against the version you build.
+
+### 🔬 P2: Deeper toolchain topics
+Packet-switched flows and routing, ObjectFIFO lowering details (lock values, BD chains), trace configuration, runtime reconfiguration between kernels, and how `aievec` maps vector ops onto AIE intrinsics.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+
+Prompts (public material only):
+- Explain the difference between expressing a design at the ObjectFIFO level and at the raw DMA/lock level, with one example where you'd drop down.
+- What portfolio project could you build on the public mlir-aie examples (e.g. a fused GEMM + activation, or a softmax kernel) without touching internal code?
 
 ## Across the industry
-TODO (one comparison table)
+
+| | mlir-aie / IRON | Triton | CUDA + CUTLASS | Tenstorrent TT-Metalium |
+|---|---|---|---|---|
+| Abstraction | dataflow design + kernels | block programs | threads + templates | kernels per core + data movement |
+| Data movement | ObjectFIFOs → DMA + locks | implicit | explicit / TMA | explicit NoC transfers, circular buffers |
+| Open source | yes | yes | CUTLASS yes, CUDA partly | yes |
 
 ## Gotchas
-TODO
+
+- **Treating ObjectFIFO depth as free:** each extra buffer costs local memory.
+- **Runtime sequence strides** that don't match the design's expected layout give wrong results, not errors.
+- **API drift** between mlir-aie releases; pin a version for portfolio projects.
+- **Mixing internal knowledge into public work:** use only the public repository and docs.
 
 ## Recall
 - Q:: What does the aie dialect describe? ;; A:: The physical design: tiles, buffers, locks, DMAs, stream switch routes and cores.
@@ -59,7 +108,12 @@ TODO
 - Q:: Where can you get mlir-aie? ;; A:: The public github.com/Xilinx/mlir-aie repository, with IRON programming examples.
 
 ## You can now…
-- [ ] TODO
+- [ ] Explain the layers of the mlir-aie toolchain from AIR/IRON down to XRT.
+- [ ] Explain what ObjectFIFOs generate and how acquire/release works.
+- [ ] Describe a GEMM design in the public IRON flow.
+- [ ] Choose a public portfolio project on mlir-aie.
 
 ## References
-TODO
+- github.com/Xilinx/mlir-aie: README, programming guide, IRON examples.
+- github.com/Xilinx/mlir-air documentation.
+- github.com/Xilinx/llvm-aie (Peano).
