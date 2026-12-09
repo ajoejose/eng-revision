@@ -3,7 +3,7 @@ title: "Coherence and memory consistency"
 tier: core
 crash: 4w
 roles: [kernel, runtime]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Coherence and memory consistency
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** MESI/MOESI, directories, store buffers, x86-TSO vs ARMv8 vs RISC-V RVWMO, litmus tests, fences
+> **Prereqs:** [caches](05-caches.md) · **Home of:** hardware cache coherence and memory consistency · **Used by:** [C++ memory model](../06-cpp/09-memory-model-and-atomics.md), [atomics and synchronisation](../03-os/04-atomics-and-synchronization.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -34,22 +34,68 @@ last_verified: null   # for industry facts
 ---
 
 ## Why it exists
-TODO
+
+With several cores each holding cached copies of memory, two questions arise. Coherence: do all cores agree on the value of one location? Consistency: in what order can other cores observe writes to different locations? The answers decide how fast multithreaded code runs (cache-line ping-pong) and whether lock-free code is correct, especially on ARM and RISC-V, which allow more reordering than x86.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+
+Coherence is a shared notebook where only one person may write on a page at a time, and everyone else's copy of that page is torn out when someone writes. Consistency is about whether people see pages updated in the order they were written; some offices (x86) almost always deliver updates in order, others (ARM) only when you ask explicitly.
+
+```
+ Message passing litmus test
+   Core 0: data = 1; flag = 1;          Core 1: r1 = flag; r2 = data;
+   Can Core 1 see r1 = 1 and r2 = 0?
+     x86-TSO:  no  (store→store and load→load order kept)
+     ARMv8:    yes, unless release/acquire (stlr/ldar) or barriers are used
+```
+
+**Where the analogy breaks:** store buffers mean a core can even read its own write before others can see it, which is why store→load reordering is allowed even on x86.
 
 ## Core concepts
-TODO
+
+### 1. Cache coherence protocols
+**MESI** states per line: Modified (dirty, exclusive), Exclusive (clean, only copy), Shared (clean, maybe several copies), Invalid. Writing requires exclusive ownership: other copies are invalidated. Variants: MOESI (Owned state shares dirty data), MESIF. Implemented by snooping (small systems) or directories (large systems, ARM CHI).
+
+### 2. Cost of sharing
+A line written by several cores bounces between caches (tens to hundreds of cycles each time). **False sharing**: different variables in the same line cause the same bouncing.
+
+### 3. Store buffers and why reordering happens
+Cores put stores in a buffer and continue; other cores see them later. Loads can bypass buffered stores to other addresses. Invalidation queues and out-of-order loads add further reorderings on weaker models.
+
+### 4. Consistency models
+- **Sequential consistency:** one global order consistent with each thread's program order (simple, slow to implement).
+- **x86-TSO:** only store→load to different addresses may reorder.
+- **ARMv8 (other-multi-copy-atomic) and RISC-V RVWMO:** loads and stores may reorder unless ordered by dependencies, acquire/release instructions or barriers.
+
+### 5. Fences and ordered instructions
+x86: `mfence`, locked instructions (`xchg`, `lock add`). ARMv8: `dmb`, `dsb`, `ldar`/`stlr`. RISC-V: `fence`, `.aq`/`.rl`. C++ atomics map onto these ([memory model](../06-cpp/09-memory-model-and-atomics.md)).
+
+### Running example
+A host thread fills a command buffer, then writes a "ready" index read by a runtime thread on another core. On x86 a plain store order happens to work (but is still a C++ data race without atomics); on ARM the runtime may see the new index before the commands. Release/acquire atomics fix it on both.
+
+### 🔬 P2: Deeper models
+Multi-copy atomicity, IRIW litmus tests, formal models (herd7, axiomatic models), coherence for accelerators (CXL.cache, ACE/CHI), and GPU memory models with scopes.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+
+Prompts:
+- Is the AIE array cache-coherent with the host? What replaces coherence (explicit DMA, cache maintenance, locks)?
+- How do host-side drivers order writes to device-shared memory before ringing a doorbell?
 
 ## Across the industry
-TODO (one comparison table)
+
+| Architecture | Model | Notes |
+|---|---|---|
+| x86-64 | TSO | strong; seq_cst stores need fences |
+| ARMv8 | weak, other-multi-copy-atomic | acquire/release instructions |
+| RISC-V | RVWMO (optional TSO extension) | fences, .aq/.rl |
+| NVIDIA PTX | scoped weak model | fences with cta/gpu/sys scope |
 
 ## Gotchas
-TODO
+
+- **Testing concurrency only on x86.**
+- **Confusing coherence with consistency.**
+- **Assuming device memory is coherent** with CPU caches.
 
 ## Recall
 - Q:: What does MESI stand for? ;; A:: Modified, Exclusive, Shared, Invalid.
@@ -60,7 +106,12 @@ TODO
 - Q:: What is a litmus test? ;; A:: A tiny multi-threaded program used to show which outcomes a memory model allows.
 
 ## You can now…
-- [ ] TODO
+- [ ] Explain MESI and the cost of shared and falsely shared lines.
+- [ ] Explain coherence vs consistency.
+- [ ] Explain store buffers and the reorderings x86, ARM and RISC-V allow.
+- [ ] Analyse the message-passing litmus test.
 
 ## References
-TODO
+- D. Sorin, M. Hill, D. Wood, *A Primer on Memory Consistency and Cache Coherence* (2nd ed.).
+- P. Sewell et al., *x86-TSO: A Rigorous and Usable Programmer's Model*, CACM 2010.
+- Arm Architecture Reference Manual: memory model; RISC-V ISA manual: RVWMO.

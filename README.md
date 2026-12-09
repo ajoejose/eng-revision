@@ -42,7 +42,7 @@ Requires Python 3.10+ with PyYAML, CMake 3.20+ and a C++20 compiler.
 | Section | Pages | stub | p0 | draft | reviewed | Avg recall |
 |---|---|---|---|---|---|---|
 | [Foundations](01-foundations/README.md) | 10 | 0 | 10 | 0 | 0 | — |
-| [Computer architecture](02-computer-architecture/README.md) | 13 | 0 | 12 | 1 | 0 | — |
+| [Computer architecture](02-computer-architecture/README.md) | 13 | 0 | 6 | 7 | 0 | — |
 | [Operating systems](03-os/README.md) | 14 | 0 | 14 | 0 | 0 | — |
 | [Embedded architecture](04-embedded-architecture/README.md) | 9 | 0 | 9 | 0 | 0 | — |
 | [Embedded software](05-embedded-software/README.md) | 5 | 0 | 5 | 0 | 0 | — |
@@ -60,7 +60,7 @@ Requires Python 3.10+ with PyYAML, CMake 3.20+ and a C++20 compiler.
 | [Industry landscape](17-industry-landscape/README.md) | 3 | 0 | 3 | 0 | 0 | — |
 | [Interview preparation](18-interview/README.md) | 8 | 0 | 8 | 0 | 0 | — |
 | [Effective prompting](19-effective-prompting/README.md) | 1 | 0 | 1 | 0 | 0 | — |
-| **Total** | **189** | **0** | **139** | **50** | **0** | |
+| **Total** | **189** | **0** | **133** | **56** | **0** | |
 
 **Weakest pages (quiz these next):**
 - none tested yet
