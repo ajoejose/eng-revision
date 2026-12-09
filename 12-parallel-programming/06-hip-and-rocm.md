@@ -3,7 +3,7 @@ title: "HIP and ROCm"
 tier: brief
 crash: 4w
 roles: [kernel]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # HIP and ROCm
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** CUDA ↔ HIP mapping, wave64, LDS, rocprof
+> **Prereqs:** [CUDA basics](03-cuda-basics.md), [CUDA patterns](04-cuda-patterns.md) · **Home of:** HIP and ROCm · **Used by:** [software stacks](../17-industry-landscape/02-software-stacks.md), [accelerator debugging](../09-debugging-profiling/08-accelerator-debugging.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -36,22 +36,44 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+AMD Instinct GPUs (MI300X and later) are the main alternative to NVIDIA in the datacenter, and AMD hires heavily for ROCm kernels and compilers. HIP lets CUDA code and skills move over with mostly mechanical changes; the performance differences come from the hardware details.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+Same programming model, different names and one big number: **64 lanes per wavefront** on CDNA.
+| CUDA | HIP / AMD |
+|---|---|
+| warp (32) | wavefront (64 on CDNA, 32 or 64 on RDNA) |
+| SM | CU (compute unit) |
+| shared memory | LDS (local data share) |
+| Tensor Cores, mma/wgmma | Matrix Cores, MFMA (WMMA on RDNA) |
+| `cudaMalloc`, `<<<g, b>>>` | `hipMalloc`, `hipLaunchKernelGGL` or `<<<g, b>>>` |
+| nvcc, PTX | hipcc / amdclang++, AMDGCN ISA |
+| NCCL, cuBLAS, cuDNN, CUTLASS | RCCL, hipBLASLt/rocBLAS, MIOpen, Composable Kernel |
 
 ## Core concepts
-TODO
+- **Porting**: `hipify-perl` / `hipify-clang` rename API calls; HIP code also compiles for NVIDIA through a thin layer.
+- **Wave64 consequences**: warp-level code with hard-coded 32 (shuffles, `__ballot` returning 64-bit masks, reduction steps `for (o = 16; …)`) is wrong; use `warpSize`. Divergence costs more with wider waves.
+- **LDS**: 64 KB per CU on MI300X-class parts, banked; bank conflicts work like on NVIDIA.
+- **MFMA**: matrix fused multiply-add instructions per wavefront (e.g. 32×32×8 tiles); accumulators live in a separate register file (AccVGPRs) on CDNA.
+- **MI300X**: 304 CUs, 192 GB HBM3, 5.3 TB/s; chiplets (XCDs) with Infinity Cache; 8 GPUs fully connected by Infinity Fabric in a node.
+- **Libraries**: hipBLASLt (GEMM with epilogues), Composable Kernel (CK, templated kernel library like CUTLASS), MIOpen, RCCL; Triton and PyTorch support ROCm natively.
+- **Tools**: `rocprof` / ROCm Compute Profiler (Omniperf) and Systems Profiler, `rocgdb`, `amd-smi`; AddressSanitizer for HIP with `xnack+`.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+XDNA and Instinct are different architectures, but both are AMD's AI story; ROCm teams and the NPU teams share compiler infrastructure (LLVM, MLIR, Triton). For a job move inside or outside AMD, HIP + MFMA knowledge is the bridge from NPU kernels to GPU kernels.
 
 ## Across the industry
-TODO (one comparison table)
+| | NVIDIA H100 | AMD MI300X |
+|---|---|---|
+| Lanes per warp/wave | 32 | 64 |
+| Units | 132 SMs | 304 CUs |
+| On-chip shared | up to 228 KB per SM | 64 KB LDS per CU |
+| Memory | 80 GB, 3.35 TB/s | 192 GB, 5.3 TB/s |
 
 ## Gotchas
-TODO
+- `__shfl_*` and `__ballot` semantics depend on wave size; test on both.
+- Occupancy is limited by VGPRs and LDS differently than on NVIDIA; check the CU resource limits.
+- Some CUDA libraries have no direct HIP equivalent; check feature parity (e.g. epilogue types, FP8 formats) before porting.
 
 ## Recall
 - Q:: Wavefront size on CDNA? ;; A:: 64.
@@ -61,7 +83,12 @@ TODO
 - Q:: AMD GPU profiler? ;; A:: rocprof (Omniperf).
 
 ## You can now…
-- [ ] TODO
+- [ ] Translate CUDA terms and APIs to HIP
+- [ ] Spot wave64 bugs in warp-level code
+- [ ] Name the ROCm library and tool for each CUDA one
 
 ## References
-TODO
+- AMD ROCm documentation: HIP programming guide
+- AMD CDNA 3 instruction set architecture guide
+- AMD Instinct MI300X datasheet
+- Composable Kernel repository

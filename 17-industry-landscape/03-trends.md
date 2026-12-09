@@ -3,7 +3,7 @@ title: "Trends"
 tier: brief
 crash: 4w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Trends
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** low-precision formats, kernel DSLs, MLIR adoption, chiplets, edge inference, where XDNA fits
+> **Prereqs:** [hardware map](01-hardware-map.md), [software stacks](02-software-stacks.md) · **Home of:** industry trends · **Used by:** [behavioural and seniority](../18-interview/06-behavioural-and-seniority.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -36,22 +36,41 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+Senior interviews end with "where is the field going?" and "why do you want to work on this?". A clear view of five or six trends, each tied to what it means for compilers and kernels, shows judgment beyond your current job.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+Each trend creates compiler and kernel work:
+```
+lower precision      → new formats, scaling, mixed-precision kernels
+inference dominance  → serving systems, KV cache, decode kernels, on-device NPUs
+kernel DSLs          → more people write kernels; compilers must make tiles fast
+MLIR everywhere      → reusable infrastructure for new chips
+scale (racks, chiplets) → communication-aware compilation, overlap
+```
 
 ## Core concepts
-TODO
+- **Lower precision**: BF16 → FP8 (Hopper, MI300) → FP4/FP6 and block-scaled MX/NVFP4 (Blackwell, MI350, AIE-ML v2). Weight-only INT4 for LLM inference on edge. Work: scaling recipes, quantised kernels, accuracy validation.
+- **Inference is the main workload**: continuous batching, paged KV cache, prefix caching, speculative decoding, prefill/decode disaggregation, long context. On-device: Copilot+ PCs require 40+ TOPS NPUs; phones run small LLMs locally.
+- **Kernel DSLs**: Triton, CuTe DSL (Python), TileLang, ThunderKittens, Mojo, Pallas, Gluon; the trend is tile-level programming with explicit control where needed.
+- **Attention and model architecture churn**: MQA/GQA, MLA, sliding-window, linear/state-space hybrids, MoE everywhere. Compilers must adapt quickly; fixed-function hardware risks being stranded.
+- **MLIR as common infrastructure**: Triton, IREE, torch-mlir, mlir-aie, CIRCT, many vendor NPU stacks.
+- **Scale**: rack-scale NVLink domains (NVL72), TPU pods with optical switches, chiplets (MI300's XCDs, Blackwell's two dies), co-packaged optics on the horizon.
+- **AI-assisted engineering**: LLMs writing and tuning kernels and compiler passes, with verification as the bottleneck.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+XDNA sits where three trends meet: on-device inference, low-precision formats (AIE-ML v2 adds FP8 and MX types), and MLIR-based open compilers (mlir-aie, IRON). A good answer to "why this field" connects personal experience on the NPU to these.
 
 ## Across the industry
-TODO (one comparison table)
+| Trend | Who leads | Skill in demand |
+|---|---|---|
+| FP4/MX | NVIDIA, AMD | quantised kernel writing, numerics |
+| Serving | vLLM, SGLang, TensorRT-LLM teams | KV management, attention kernels |
+| Kernel DSLs | OpenAI/Triton, NVIDIA CuTe, academia | compiler + GPU architecture |
+| On-device | Apple, Qualcomm, AMD, Intel | NPU compilers, quantisation |
 
 ## Gotchas
-TODO
+- Don't predict winners in interviews; describe forces and what they demand from engineers.
+- Specific project status changes monthly; check before naming versions or claims.
 
 ## Recall
 - Q:: Precision trend after FP8? ;; A:: FP4 and MX block-scaled formats.
@@ -61,7 +80,10 @@ TODO
 - Q:: Why chiplets? ;; A:: Yield, cost and mixing process nodes.
 
 ## You can now…
-- [ ] TODO
+- [ ] Explain five trends and the compiler/kernel work each creates
+- [ ] Connect NPU experience to the industry direction in a 2-minute answer
 
 ## References
-TODO
+- OCP Microscaling Formats (MX) specification
+- Kwon et al., vLLM / PagedAttention (SOSP 2023)
+- Microsoft Copilot+ PC requirements (40+ TOPS NPU)

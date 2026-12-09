@@ -3,7 +3,7 @@ title: "Networking for AI clusters"
 tier: brief
 crash: 4w
 roles: [runtime]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Networking for AI clusters
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** TCP vs RDMA, InfiniBand vs RoCE, NCCL topology awareness, scale-up vs scale-out fabrics
+> **Prereqs:** [distributed and collectives](12-distributed-and-collectives.md), [scale-up and scale-out](../11-accelerators/08-scale-up-and-scale-out.md) · **Home of:** networking for AI clusters · **Used by:** [LLM serving systems](10-llm-serving-systems.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -36,22 +36,41 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+At cluster scale, step time = compute + the communication you couldn't hide. Gradients, activations and KV caches cross the network every step, so network design and the collective library decide how much of the expensive accelerator time is used.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+```
+GPU ─NVLink─ GPU          (scale-up, ~TB/s)
+ │PCIe
+NIC ─ leaf switch ─ spine ─ leaf ─ NIC ─ GPU      (scale-out, RDMA, 400–800 Gb/s per NIC)
+```
+Latency matters for small messages (decode, MoE), bandwidth for large ones (gradients).
 
 ## Core concepts
-TODO
+- **TCP/IP**: kernel networking on both ends, copies, interrupts; fine for control traffic, too slow and CPU-heavy for collectives.
+- **RDMA**: the NIC reads/writes registered remote memory directly (one-sided ops), bypassing the remote CPU and kernel; microsecond latency, near line rate.
+- **InfiniBand**: native RDMA fabric with credit-based, lossless flow control; NDR = 400 Gb/s per port, XDR = 800 Gb/s.
+- **RoCE v2**: RDMA over UDP/IP Ethernet; needs lossless (PFC) or good congestion control (DCQCN); cheaper and multi-vendor (Ultra Ethernet Consortium work).
+- **GPUDirect RDMA**: NIC DMAs straight to GPU memory; **GPUDirect Storage** for disks.
+- **Topology**: fat-tree (full bisection) or rail-optimised (GPU i of every node on the same leaf switch, so same-rank traffic is one hop).
+- **NCCL/RCCL**: detect NVLink/PCIe/NIC layout, build rings and trees, choose algorithm by message size; `NCCL_DEBUG=INFO` shows the chosen topology.
+- **Bandwidth math**: 400 Gb/s = 50 GB/s. Ring all-reduce moves 2(n−1)/n × data per GPU.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+NPU laptops don't use datacenter networks, but serving systems that combine client NPUs with cloud models (hybrid inference) and any move to datacenter accelerator work will involve this layer. The transferable skill is the same one used on-chip: counting bytes per step and checking whether transfers overlap compute.
 
 ## Across the industry
-TODO (one comparison table)
+| Fabric | Typical use |
+|---|---|
+| InfiniBand (NVIDIA Quantum) | most large training clusters |
+| RoCE / Ethernet (Spectrum-X, Broadcom, UEC) | hyperscalers, cost-sensitive clusters |
+| TPU ICI + DCN | Google TPU pods and multislice |
+| AWS EFA (SRD protocol) | AWS Trainium and GPU instances |
 
 ## Gotchas
-TODO
+- NICs on the wrong PCIe switch or CPU socket halve achieved bandwidth.
+- Small-message latency, not bandwidth, limits MoE all-to-all and decode-time collectives.
+- RoCE without proper congestion control collapses under incast.
 
 ## Recall
 - Q:: What does NCCL choose automatically? ;; A:: Algorithms and paths based on the detected topology.
@@ -61,7 +80,12 @@ TODO
 - Q:: Main network cost in data-parallel training? ;; A:: Gradient all-reduce.
 
 ## You can now…
-- [ ] TODO
+- [ ] Explain RDMA vs TCP and InfiniBand vs RoCE
+- [ ] Convert Gb/s link speeds to per-GPU GB/s and estimate collective time
+- [ ] Read NCCL's topology output
 
 ## References
-TODO
+- NVIDIA NCCL documentation
+- NVIDIA GPUDirect RDMA documentation
+- Ultra Ethernet Consortium specification overview
+- Guo et al., RDMA over Commodity Ethernet at Scale (SIGCOMM 2016)
