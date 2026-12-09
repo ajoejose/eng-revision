@@ -3,7 +3,7 @@ title: "LLM inference"
 tier: core
 crash: 72h
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # LLM inference
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** prefill (compute-bound) vs decode (memory-bound at small batch), KV cache size, batching, speculative decoding
+> **Prereqs:** [transformers](04-transformers.md), [roofline](../02-computer-architecture/10-performance-models.md), [quantisation](07-quantization.md) · **Home of:** LLM inference behaviour · **Used by:** [LLM serving systems](10-llm-serving-systems.md), [napkin math](../00-crash/napkin-math.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -39,22 +39,67 @@ last_verified: null   # for industry facts
 ---
 
 ## Why it exists
-TODO
+
+LLM inference is the largest ML workload in industry and the focus of most current hardware and software work. Its behaviour is unusual: one phase is compute-bound, the other memory-bound, and a growing KV cache controls how many users you can serve. Most design-round questions ("serve a 70B model", "why is decode slow on this NPU?") start here.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+
+Reading a long letter, then writing a reply word by word. Reading (prefill) happens all at once and is limited by how fast you think. Writing (decode) means re-reading all your notes for every single word you write, so it's limited by how fast you can flip through notes (memory bandwidth), not by thinking.
+
+```
+ prompt (n tokens) ─► PREFILL: big GEMMs over all n tokens, build KV cache  ─► first token
+                      compute-bound                                         (TTFT)
+ then repeat:        DECODE: 1 token per sequence, read ALL weights + KV cache ─► next token
+                      memory-bound at small batch                             (TPOT)
+```
+
+**Where the analogy breaks:** serving systems decode many sequences at once, so one sweep through the weights serves a whole batch, which is the main way to raise efficiency.
 
 ## Core concepts
-TODO
+
+### 1. Prefill
+Processes all prompt tokens in parallel: projection and FFN GEMMs with M = n tokens; attention over n² pairs. High arithmetic intensity → compute-bound. Sets **time to first token (TTFT)**.
+
+### 2. Decode
+Generates one token per sequence per step. With batch B, projections become GEMMs with M = B (tiny), so each step reads all weights once for B tokens: AI ≈ B FLOP/B (BF16). At small B it's far below the ridge (~300 on H100) → memory-bound. Attention in decode reads the whole KV cache per token and stays memory-bound at any batch. Sets **time per output token (TPOT)**.
+
+### 3. The KV cache
+Stores K and V for every past token, layer and KV head: bytes = 2 × layers × kv_heads × head_dim × bytes × tokens. It grows with batch × context and often limits batch size more than weights do.
+
+### 4. Batching
+Larger batches amortise weight reads (higher throughput) at the cost of per-request latency and KV memory. Continuous batching and paged KV management make large batches practical ([serving systems](10-llm-serving-systems.md)).
+
+### 5. Speed-up levers
+- **Fewer bytes:** weight quantisation (int8/int4/FP8), KV quantisation, GQA/MQA/MLA.
+- **More work per byte:** batching, speculative decoding (verify several draft tokens per step).
+- **Better kernels:** fused attention (FlashAttention/FlashDecoding), fused epilogues.
+- **More bandwidth:** tensor parallelism across devices.
+
+### Running example (Llama-3-8B-like, BF16, H100-class)
+Weights ≈ 16 GB. Decode at batch 1: 16 GB ÷ 3.35 TB/s ≈ 4.8 ms per token → ≈ 210 tokens/s upper bound; at batch 64 the same weight read serves 64 tokens (≈ 13,000 tokens/s ignoring KV reads and compute limits). KV cache: 128 KB per token, so 64 sequences × 8k tokens ≈ 64 GB: the KV cache, not the weights, fills memory.
+
+### 🔬 P2: Deeper inference topics
+Prefill/decode interference and chunked prefill, speculative decoding variants (Medusa, EAGLE), long-context techniques (sliding windows, KV eviction), and roofline-based latency models for capacity planning.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+
+Prompts:
+- On a laptop NPU sharing LPDDR, what are the prefill and decode bottlenecks for a 3B int4 model, and where does the NPU help most?
+- How would you split work between NPU and GPU for an on-device LLM?
 
 ## Across the industry
-TODO (one comparison table)
+
+| Metric | What it measures | Main levers |
+|---|---|---|
+| TTFT | prefill latency + queueing | compute, chunked prefill, prefix caching |
+| TPOT / ITL | decode step time | bandwidth, quantisation, batching, speculative decoding |
+| Throughput | tokens/s across users | batching, KV memory efficiency, parallelism |
 
 ## Gotchas
-TODO
+
+- **Quoting compute TOPS for decode speed.**
+- **Forgetting KV cache memory** in capacity planning.
+- **Assuming batch-1 latency equals throughput behaviour.**
 
 ## Recall
 - Q:: Prefill vs decode: which is compute-bound? ;; A:: Prefill is compute-bound; decode is memory-bound at small batch.
@@ -65,7 +110,12 @@ TODO
 - Q:: Approximate decode speed of a 70B BF16 model on one 3.35 TB/s device, ignoring fit? ;; A:: 140 GB ÷ 3.35 TB/s ≈ 42 ms per token ≈ 24 tokens/s.
 
 ## You can now…
-- [ ] TODO
+- [ ] Explain prefill vs decode and which resource limits each.
+- [ ] Compute KV cache size and decode speed bounds.
+- [ ] Explain batching's trade-offs.
+- [ ] List the main levers for faster LLM inference and what each attacks.
 
 ## References
-TODO
+- R. Pope et al., *Efficiently Scaling Transformer Inference*, MLSys 2023.
+- Y. Leviathan et al., *Fast Inference from Transformers via Speculative Decoding*, ICML 2023.
+- W. Kwon et al., *PagedAttention* (vLLM), SOSP 2023.

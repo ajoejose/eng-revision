@@ -3,7 +3,7 @@ title: "Quantisation"
 tier: core
 crash: 1w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Quantisation
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** symmetric vs asymmetric, per-tensor/channel/group, scales and zero points, PTQ vs QAT, GPTQ, AWQ, SmoothQuant
+> **Prereqs:** [number formats](06-number-formats.md), [numerics](../01-foundations/08-numerics.md) · **Home of:** quantisation methods · **Used by:** [quantised kernels](../15-kernels-hpc/10-quantized-kernels.md), [quantisation lowering](../14-mlir-ml-compilers/14-quantization-lowering.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -38,22 +38,73 @@ last_verified: null   # for industry facts
 ---
 
 ## Why it exists
-TODO
+
+Quantisation stores weights and activations in low-bit integers (or low-bit floats) to cut memory, bandwidth and energy, and to use fast integer hardware. It's how models fit on phones and laptops and how LLM decode gets faster. NPUs like XDNA are built around it, so it shapes almost every part of an NPU compiler: graph rewrites, kernels, calibration flows and accuracy debugging.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+
+Representing a range of real numbers on a ruler with only 256 marks. You choose where the ruler starts and ends (scale and zero point). A ruler stretched to cover rare extreme values (outliers) has coarse marks for the common values; choosing the range well is most of the craft.
+
+```
+ real value r  ↔  integer q
+   r = s · (q − z)            s: scale (step size), z: zero point
+   q = clamp(round(r / s) + z, qmin, qmax)
+ symmetric int8: z = 0, q ∈ [−127, 127], s = max|r| / 127
+```
+
+**Where the analogy breaks:** different parts of a tensor (channels, groups) can each have their own ruler, and some methods change the model's weights to make them easier to quantise.
 
 ## Core concepts
-TODO
+
+### 1. Affine quantisation
+real = scale × (q − zero_point). **Symmetric** (z = 0) suits weights and keeps math simple; **asymmetric** (z ≠ 0) uses the full range for skewed data like post-ReLU activations.
+
+### 2. Granularity
+- **Per-tensor:** one scale; simplest, least accurate.
+- **Per-channel** (per output channel for weights): standard for int8 weights.
+- **Per-group/block** (e.g. 32–128 values): standard for int4 LLM weights; block-scaled formats bake this into hardware.
+- **Dynamic per-token** activation scales: computed at runtime for LLM activations.
+
+### 3. Calibration and PTQ
+Post-training quantisation runs representative data to pick ranges (min/max, percentile, MSE- or entropy-minimising). Fast; accuracy can drop at low bits or with outliers.
+
+### 4. QAT
+Quantisation-aware training inserts fake-quantise ops in training (straight-through estimator for gradients), letting weights adapt. Best accuracy at low bits; needs training.
+
+### 5. LLM-specific methods
+- **GPTQ:** quantises weights column by column, updating remaining weights to compensate for error (second-order information).
+- **AWQ:** protects the most important weight channels (by activation magnitude) with scaling before quantising.
+- **SmoothQuant:** moves activation outliers into weights via per-channel scaling so both quantise to int8 well.
+- **Weight-only** (W4A16, W8A16) vs **weight+activation** (W8A8, FP8): the former speeds memory-bound decode; the latter speeds compute.
+
+### 6. Integer arithmetic
+int8 × int8 products accumulate in int32; outputs are requantised with a combined scale (implemented as a fixed-point multiplier and shift on integer hardware) or dequantised to float.
+
+### Running example
+Quantising one 4096 × 4096 weight of the GEMM thread to int8 per-channel: 4096 scales (one per output channel), 16 MB → 16 MB of int8 + 16 KB scales instead of 32 MB BF16. To int4 with group size 128: 8 MB of weights + 4096 × 32 scales (≈256 KB in FP16).
+
+### 🔬 P2: Accuracy engineering
+Per-layer sensitivity analysis and mixed precision, outlier channels, KV-cache quantisation, quantising attention softmax inputs, and bias correction.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+
+Prompts:
+- Which granularities and schemes does a typical NPU flow support for int8 and int4, and how do they map onto kernel layouts?
+- Describe how you'd debug an accuracy drop after quantising a model for an NPU (layer-by-layer comparison).
 
 ## Across the industry
-TODO (one comparison table)
+
+| | PyTorch (torchao, PT2E) | ONNX (QDQ) | TensorRT / ModelOpt | AMD Quark / Ryzen AI tools | llama.cpp |
+|---|---|---|---|---|---|
+| Main formats | int8, int4, FP8 | int8 (QDQ), int4 | int8, FP8, FP4 | int8, int4, bf16 (verify) | many k-quants (2–8 bit) |
+| Methods | PTQ, QAT, GPTQ-style | PTQ via tooling | PTQ, QAT, AWQ | PTQ, QAT (verify) | block quantisation |
 
 ## Gotchas
-TODO
+
+- **Calibrating on unrepresentative data.**
+- **Per-tensor scales for weights with wide per-channel ranges.**
+- **Ignoring activation outliers** in LLMs (SmoothQuant exists for this).
+- **Testing accuracy on one metric** only; check task metrics and layer outputs.
 
 ## Recall
 - Q:: Quantisation formula? ;; A:: real = scale × (q − zero_point).
@@ -63,7 +114,12 @@ TODO
 - Q:: What does weight-only int4 (W4A16) mean? ;; A:: Weights stored in int4 and dequantised on the fly; activations stay 16-bit.
 
 ## You can now…
-- [ ] TODO
+- [ ] Write the affine quantisation formulas and compute a symmetric int8 scale.
+- [ ] Choose granularity for weights and activations.
+- [ ] Explain PTQ vs QAT and GPTQ, AWQ and SmoothQuant.
+- [ ] Estimate memory for int8 and int4 weights including scales.
 
 ## References
-TODO
+- B. Jacob et al., *Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference*, CVPR 2018.
+- E. Frantar et al., *GPTQ*, ICLR 2023; J. Lin et al., *AWQ*, MLSys 2024; G. Xiao et al., *SmoothQuant*, ICML 2023.
+- A. Gholami et al., *A Survey of Quantization Methods for Efficient Neural Network Inference*, 2021.
