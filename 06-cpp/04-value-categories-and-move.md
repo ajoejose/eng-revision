@@ -44,7 +44,8 @@ Moving house vs building a replica. Copying builds a new identical house; moving
 ```
  expression categories
             glvalue (has identity)      rvalue (can be moved from)
-           /                \          /                   lvalue               xvalue                prvalue
+           /                \          /             \
+      lvalue               xvalue                prvalue
    (named object)    (std::move(x), expiring)   (temporary, literal, T{})
 ```
 
