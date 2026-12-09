@@ -3,7 +3,7 @@ title: "Dynamic programming"
 tier: core
 crash: 1w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Dynamic programming
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** 1D/2D, knapsack, LIS/LCS, intervals, state design
+> **Prereqs:** [recursion and backtracking](03-recursion-and-backtracking.md) · **Home of:** dynamic programming · **Used by:** [patterns](15-patterns-and-top-problems.md); compiler uses: instruction selection (tree DP), optimal tiling searches
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -37,22 +37,68 @@ last_verified: null   # for industry facts
 ---
 
 ## Why it exists
-TODO
+
+Many optimisation and counting problems have exponentially many choices but only polynomially many distinct subproblems. Dynamic programming solves each subproblem once and reuses it. DP problems are common in interviews and feared, but they follow a fixed recipe; compilers also use DP (optimal tree tiling in instruction selection, sequence alignment of schedules).
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+
+Filling in a table where each cell's answer depends only on cells already filled. Once you know what a cell means (the state) and how to compute it from earlier cells (the transition), the rest is bookkeeping.
+
+```
+ edit distance dp[i][j] = edits to turn a[0..i) into b[0..j)
+        ""  b   e   d
+    ""   0  1   2   3
+    b    1  0   1   2       dp[i][j] = dp[i-1][j-1]                       if a[i-1] == b[j-1]
+    a    2  1   1   2                = 1 + min(dp[i-1][j], dp[i][j-1], dp[i-1][j-1]) otherwise
+    d    3  2   2   1   ← answer
+```
+
+**Where the analogy breaks:** the hard part isn't filling the table; it's choosing a state that captures everything the future depends on.
 
 ## Core concepts
-TODO
+
+### 1. When DP applies
+Optimal substructure (an optimal solution contains optimal solutions to subproblems) and overlapping subproblems (the same subproblems recur). If subproblems don't overlap, it's divide and conquer; if a local choice is always safe, greedy may suffice.
+
+### 2. The recipe
+1. **State:** what parameters identify a subproblem (index, remaining capacity, last choice…).
+2. **Transition:** how a state's value comes from smaller states.
+3. **Base cases.**
+4. **Order:** top-down memoised recursion or bottom-up tables in dependency order.
+5. **Answer location** and **space optimisation** (keep only needed rows).
+
+### 3. Families
+1D (climbing stairs, house robber, decode ways), 2D grids (unique paths, minimum path sum), knapsack (0/1: iterate capacity downward; unbounded: upward), sequences (LIS, LCS, edit distance), intervals (matrix-chain order, burst balloons), bitmask (TSP for n ≤ 20), trees (house robber III), and state machines (stock buy/sell with cooldown).
+
+### 4. Complexity
+Number of states × cost per transition. Edit distance: O(n·m) states × O(1) = O(n·m).
+
+### Running example: matrix-chain order (connects to the GEMM thread)
+Multiplying A₁·A₂·…·Aₙ: the order changes FLOPs dramatically. dp[i][j] = min over k of dp[i][k] + dp[k+1][j] + rows(i)·cols(k)·cols(j). For shapes 10×100, 100×5, 5×50: (A₁A₂)A₃ costs 5,000 + 2,500 = 7,500 multiplies; A₁(A₂A₃) costs 25,000 + 50,000 = 75,000. Graph compilers make the same choice for chained matmuls (and einsum contraction order).
+
+### 🔬 P2: Advanced DP
+Digit DP, DP on DAGs, convex hull trick and divide-and-conquer optimisation, Knuth optimisation for interval DP, and profile/broken-profile DP.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+
+Prompts:
+- Where could DP choose tile sizes or loop orders under a cost model, and why do compilers usually use heuristics or search instead?
+- How does einsum contraction-order optimisation relate to matrix-chain DP?
 
 ## Across the industry
-TODO (one comparison table)
+
+| Problem | State | Complexity |
+|---|---|---|
+| LIS | dp[i] = LIS ending at i (or tails array) | O(n²) or O(n log n) |
+| LCS / edit distance | dp[i][j] over prefixes | O(n·m) |
+| 0/1 knapsack | dp[w] over items | O(n·W) |
+| Matrix chain | dp[i][j] over intervals | O(n³) |
 
 ## Gotchas
-TODO
+
+- **Iterating knapsack capacity upward for 0/1** (reuses items).
+- **States that miss information** (e.g. whether the previous house was robbed).
+- **Recursion without memoisation** (exponential).
 
 ## Recall
 - Q:: Two properties needed for DP? ;; A:: Optimal substructure and overlapping subproblems.
@@ -62,7 +108,12 @@ TODO
 - Q:: How do you get DP complexity? ;; A:: Number of states times cost per transition.
 
 ## You can now…
-- [ ] TODO
+- [ ] Decide whether a problem needs DP, greedy or divide and conquer.
+- [ ] Apply the state → transition → base → order recipe.
+- [ ] Solve the main DP families including knapsack, LIS, LCS and edit distance.
+- [ ] Solve matrix-chain order and relate it to matmul chains.
 
 ## References
-TODO
+- Cormen et al., *Introduction to Algorithms*, chapter 14 (dynamic programming).
+- J. Erickson, *Algorithms* (free online), dynamic programming chapter.
+- NeetCode roadmap: 1-D and 2-D dynamic programming.
