@@ -3,7 +3,7 @@ title: "Instruction selection"
 tier: brief
 crash: 4w
 roles: [compiler]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Instruction selection
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** SelectionDAG, GlobalISel, pattern matching
+> **Prereqs:** [pipeline and LLVM IR](01-pipeline-and-llvm-ir.md), [ISA](../02-computer-architecture/01-isa.md) · **Home of:** instruction selection · **Used by:** [instruction scheduling](12-instruction-scheduling.md), [register allocation](13-register-allocation.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -36,22 +36,43 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+IR operations are generic (`add i64`, `load`, `fmul <8 x float>`); targets have specific instructions with addressing modes, fused ops and type limits. Instruction selection bridges them, and its pattern choices decide code quality.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+Tile a tree (or DAG) of IR operations with instruction-shaped patterns; each pattern covers several nodes and has a cost; pick the cheapest covering.
+```
+add(mul(a, b), c)   →  one FMA         (covers 2 nodes)
+load(add(base, shl(i, 3)))  →  mov r, [base + i*8]   (address mode covers 3 nodes)
+```
 
 ## Core concepts
-TODO
+**LLVM back end pipeline:**
+```
+LLVM IR → (ISel) → MachineInstr with virtual regs → scheduling → regalloc → prolog/epilog → MC → object
+```
+- **SelectionDAG** (default for most targets): builds a DAG per basic block → **type legalisation** (promote i8 to i32, expand i128 to two i64, split or widen vectors) → **operation legalisation** (expand unsupported ops into sequences or libcalls) → DAG combine → **pattern matching** from TableGen `.td` patterns → scheduling.
+- **GlobalISel**: works on the whole function using generic machine IR (`G_ADD`, `G_LOAD`): IRTranslator → Legalizer → RegBankSelect → InstructionSelect. Faster and can see across blocks; AArch64 uses it at -O0 by default.
+- **FastISel**: quick, low-quality selection for -O0.
+- **TableGen patterns**: `def : Pat<(fadd (fmul $a, $b), $c), (VFMADD $a, $b, $c)>;` plus instruction definitions with operands, encodings and scheduling info.
+- **Custom lowering**: C++ hooks (`LowerOperation`) for things patterns can't express (calls, vector shuffles, intrinsics).
+
+**Theory**: optimal tree covering is linear-time with dynamic programming (BURS / tree-pattern matchers); optimal DAG covering is NP-complete, so DAG selectors use greedy heuristics.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+AIE has its own LLVM back end (Peano / llvm-aie) alongside AMD's proprietary chess compiler. Selection there must map vector ops to wide VLIW slots and special units (MAC, shuffle, SRS for shift-round-saturate). Writing a new kernel often means checking the generated assembly to see whether a fused op was selected or expanded into slow sequences.
 
 ## Across the industry
-TODO (one comparison table)
+| Compiler | Selector |
+|---|---|
+| LLVM (x86, AArch64, AMDGPU, NVPTX) | SelectionDAG, GlobalISel |
+| GCC | RTL with machine description patterns |
+| Cranelift / Go | simpler pattern-based, fast compile |
+| ML DSLs (Triton) | lower to LLVM, rely on LLVM ISel |
 
 ## Gotchas
-TODO
+- Illegal types (i128, odd vector widths) get expanded into many instructions; know your target's legal types.
+- Selection happens per block in SelectionDAG, so patterns spanning blocks are missed.
+- A missing pattern often shows up as a libcall or "cannot select" error in a new back end.
 
 ## Recall
 - Q:: What does instruction selection produce? ;; A:: Machine instructions (still with virtual registers).
@@ -61,7 +82,12 @@ TODO
 - Q:: Where are target instructions defined? ;; A:: TableGen files.
 
 ## You can now…
-- [ ] TODO
+- [ ] Describe the LLVM back-end stages from IR to object code
+- [ ] Explain type and operation legalisation with an example
+- [ ] Compare SelectionDAG and GlobalISel
 
 ## References
-TODO
+- LLVM documentation: The LLVM Target-Independent Code Generator
+- LLVM GlobalISel documentation
+- Appel, *Modern Compiler Implementation*, chapter 9
+- Xilinx llvm-aie (Peano) repository

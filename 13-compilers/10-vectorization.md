@@ -3,7 +3,7 @@ title: "Vectorisation"
 tier: brief
 crash: 4w
 roles: [compiler]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Vectorisation
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** loop vs SLP vectorisation, VPlan, cost models
+> **Prereqs:** [loop analysis and dependence](08-loop-analysis-and-dependence.md), [SIMD and vector](../02-computer-architecture/09-simd-and-vector.md) · **Home of:** auto-vectorisation · **Used by:** [vectorisation and registers](../15-kernels-hpc/03-vectorization-and-registers.md), [instruction selection](11-instruction-selection.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -36,22 +36,50 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+SIMD units multiply throughput by the vector width (8 FP32 lanes on AVX2, 16 on AVX-512, 512-bit registers on AIE-ML), but only if code uses them. Auto-vectorisation does that without intrinsics, when it can prove it's safe and estimates it's profitable.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+Two questions, in order: **legal?** (no dependence the vector version would break) then **profitable?** (cost model says vector cost × iterations/VF < scalar cost).
+```
+for i: a[i] = b[i] + c[i]        VF = 8
+→ for i step 8: a[i:i+8] = b[i:i+8] + c[i:i+8]
+  + epilogue/remainder for n % 8
+```
 
 ## Core concepts
-TODO
+- **Loop vectoriser**: widens each instruction by the vectorisation factor (VF); **interleave count** unrolls further to hide latency. Needs a countable loop and no loop-carried dependence shorter than VF.
+- **SLP vectoriser** (superword-level parallelism): finds isomorphic independent scalar ops in straight-line code (`x0=a0+b0; x1=a1+b1; …`) and packs them.
+- **VPlan**: LLVM's representation of candidate vectorised loops, used to compare VFs and strategies before committing.
+- **Legality blockers and fixes:**
+
+| Blocker | What the compiler does / what you can do |
+|---|---|
+| Possible aliasing | runtime overlap checks + scalar fallback; `__restrict__` removes them |
+| FP reduction | needs reassociation: `-ffast-math` or `-fassociative-math`, or `#pragma clang loop vectorize(assume_safety)` |
+| Conditionals | if-conversion to masked/select operations |
+| Non-unit stride, gathers | gathers/scatters (slow) or no vectorisation |
+| Function calls | only if a vector variant exists (`declare simd`, vector math libs) |
+| Unknown trip count | vector body + scalar remainder (or masking/predication on SVE, AVX-512) |
+
+- **Remarks**: `-Rpass=loop-vectorize`, `-Rpass-missed=loop-vectorize`, `-Rpass-analysis=loop-vectorize` (Clang); `-fopt-info-vec-missed` (GCC).
+- **Alignment and layout**: structure-of-arrays vectorises; array-of-structures needs shuffles.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+AIE kernels are mostly hand-vectorised with the AIE API (`aie::vector`, `aie::mmul`) because the compiler can't yet find the best mapping to wide VLIW vector units on its own. MLIR's `vector` dialect does vectorisation at a higher level: `linalg` ops tiled to register-sized tiles become `vector.contract` before reaching LLVM, so legality is known by construction instead of rediscovered from loops.
 
 ## Across the industry
-TODO (one comparison table)
+| Approach | Example |
+|---|---|
+| Auto-vectorise loops | LLVM LoopVectorize, GCC |
+| Vectorise structured ops | MLIR linalg → vector |
+| Explicit SIMD types | `std::simd` (C++26), ISPC, Highway |
+| SIMT (no vectorisation needed) | CUDA: hardware groups threads |
 
 ## Gotchas
-TODO
+- `-O2` in older GCC didn't enable the vectoriser; check `-O3` or remarks.
+- Vectorised FP reductions change summation order, so results differ slightly.
+- A vectorised loop with runtime checks can still run scalar if the checks fail.
+- Vector width isn't always faster: AVX-512 frequency drops on some older Intel cores.
 
 ## Recall
 - Q:: What is the vectorisation factor? ;; A:: How many iterations are packed into one vector operation.
@@ -61,7 +89,11 @@ TODO
 - Q:: Remarks flag in Clang? ;; A:: -Rpass=loop-vectorize.
 
 ## You can now…
-- [ ] TODO
+- [ ] Read vectoriser remarks and fix a missed vectorisation
+- [ ] Explain loop vs SLP vectorisation and VF vs interleave
+- [ ] List legality blockers and their fixes
 
 ## References
-TODO
+- LLVM documentation: Auto-Vectorization in LLVM
+- LLVM VPlan documentation
+- MLIR vector dialect documentation
