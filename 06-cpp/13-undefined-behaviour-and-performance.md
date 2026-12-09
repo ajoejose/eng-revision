@@ -72,7 +72,7 @@ Signed integer overflow; out-of-bounds access; null, dangling or misaligned poin
 Accessing an object through a pointer to an unrelated type is UB (char, unsigned char and std::byte excepted). Use `std::memcpy` (optimised to a register move) or `std::bit_cast` (C++20). Unions for punning are allowed in C but not in C++.
 
 ### 4. Defined alternatives and flags
-Unsigned arithmetic wraps; checked-arithmetic builtins (`__builtin_add_overflow`) detect overflow, and C++26 adds saturating functions (`std::add_sat`, verify); `-fwrapv` makes signed overflow wrap; `-fno-strict-aliasing` disables aliasing assumptions (at a performance cost). Prefer fixing the code.
+Unsigned arithmetic wraps; checked-arithmetic builtins (`__builtin_add_overflow`) detect overflow, and C++26 adds saturating functions (`std::add_sat` and friends); `-fwrapv` makes signed overflow wrap; `-fno-strict-aliasing` disables aliasing assumptions (at a performance cost). Prefer fixing the code.
 
 ### 5. Finding UB
 UBSan, ASan, TSan, MSan; `-Wall -Wextra`; constexpr evaluation (UB in a constant expression is a compile error); static analysers (clang-tidy).
@@ -81,7 +81,7 @@ UBSan, ASan, TSan, MSan; `-Wall -Wextra`; constexpr evaluation (UB in a constant
 A kernel reinterprets an int8 buffer as int32 for vector loads: `int32_t* p = (int32_t*)bytes;` is a strict-aliasing and possibly alignment violation. Legal versions: `std::memcpy` into an `int32_t`, an aligned buffer allocated as the right type, or vendor intrinsics that load from `void*` with defined behaviour.
 
 ### 🔬 P2: Deeper rules
-Pointer provenance, `std::launder` and object replacement, implicit-lifetime types and `std::start_lifetime_as` (C++23), erroneous behaviour for uninitialised reads (C++26 direction, verify), and how Alive2 verifies that optimisations respect UB semantics.
+Pointer provenance, `std::launder` and object replacement, implicit-lifetime types and `std::start_lifetime_as` (C++23), erroneous behaviour for uninitialised reads (adopted in C++26: reading an uninitialised automatic variable is "erroneous", not UB, unless marked `[[indeterminate]]`), and how Alive2 verifies that optimisations respect UB semantics.
 
 ## In my work
 

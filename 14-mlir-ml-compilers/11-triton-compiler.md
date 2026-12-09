@@ -26,7 +26,7 @@ last_verified: null   # for industry facts
 
 1. *What does TritonGPU IR add over Triton IR?* — Explicit layouts mapping each tensor to threads, warps and shared memory, plus GPU-specific transforms such as pipelining and tensor-core lowering.
 2. *Why do layouts matter in Triton?* — They decide memory coalescing, register usage and whether data must be shuffled through shared memory between operations.
-3. *What is Gluon for?* — Writing kernels with explicit control over layouts and warp-level scheduling when the default compiler choices aren't enough (verify current status).
+3. *What is Gluon for?* — Writing kernels with explicit control over layouts and warp-level scheduling when the default compiler choices aren't enough; it lives in `triton.experimental.gluon` and its APIs still change between releases.
 
 </details>
 <!-- p0:end -->

@@ -1,6 +1,6 @@
 # Numbers to memorise
 
-> Status: **draft**. Figures marked *(verify)* must be checked against the vendor datasheet before this page is public. Last verified: not yet.
+> Hardware figures checked against vendor datasheets and docs in Dec 2026 (NVIDIA, AMD, Google Cloud, AMD AM020/UG1603). Peaks are dense (no sparsity) unless stated.
 > Formulas are exact; hardware figures are approximate, dense (no sparsity), and change between SKUs.
 
 ## Formulas
@@ -47,21 +47,28 @@
 | BF16 | 16 | 1 / 8 / 7 | FP32's range, less precision |
 | FP8 E4M3 | 8 | 1 / 4 / 3 | OCP max 448; FNUZ variant differs |
 | FP8 E5M2 | 8 | 1 / 5 / 2 | wider range, for gradients |
-| FP4 E2M1 | 4 | 1 / 2 / 1 | max 6; MXFP4 = E8M0 scale per 32 values, NVFP4 = E4M3 scale per 16 *(verify)* |
+| FP4 E2M1 | 4 | 1 / 2 / 1 | max 6; MXFP4 = E8M0 (power-of-two) scale per 32 values; NVFP4 = E4M3 scale per 16 values + FP32 per-tensor scale |
 | INT8 | 8 | — | −128…127; accumulate in INT32 |
 
-## Hardware (dense peaks) *(verify every row)*
+## Hardware (dense peaks)
 
-| Device | BF16 TFLOP/s | FP8 TFLOP/s | Memory | Bandwidth | Ridge (BF16) |
+| Device | BF16 TFLOP/s | FP8 TFLOP/s | Memory | Bandwidth | Ridge (BF16, FLOP/B) |
 |---|---|---|---|---|---|
-| NVIDIA H100 SXM | ~989 | ~1979 | 80 GB HBM3 | ~3.35 TB/s | ~300 |
-| NVIDIA B200 | ~2250 | ~4500 | ~180–192 GB HBM3e | ~8 TB/s | ~280 |
-| AMD MI300X | ~1307 | ~2615 | 192 GB HBM3 | ~5.3 TB/s | ~250 |
-| Google TPU v5e | ~197 | — | 16 GB HBM | ~0.82 TB/s | ~240 |
-| Google TPU v5p | ~459 | — | 95 GB HBM | ~2.77 TB/s | ~165 |
-| AMD XDNA2 NPU | up to ~50 TOPS INT8 (marketed) | — | shared system memory | LPDDR5X-class | — |
-| NVLink 4 (H100) | — | — | — | ~900 GB/s per GPU total (450 each way) | — |
-| PCIe 5.0 x16 | — | — | — | ~64 GB/s each way | — |
+| NVIDIA H100 SXM | 989 | 1,979 | 80 GB HBM3 | 3.35 TB/s | ~295 |
+| NVIDIA B200 | 2,250 | 4,500 (FP4: 9,000) | 180 GB usable HBM3e (192 GB nominal) | 8 TB/s | ~280 |
+| AMD MI300X | 1,307 | 2,615 | 192 GB HBM3 | 5.3 TB/s | ~245 |
+| Google TPU v5e | 197 | — | 16 GB HBM | 819 GB/s | ~240 |
+| Google TPU v5p | 459 | 459 (listed) | 95 GB HBM | 2.77 TB/s | ~165 |
+| Google TPU v6e (Trillium) | 918 | — | 32 GB HBM | 1.6 TB/s | ~575 |
+| AMD XDNA2 NPU (Ryzen AI 300) | up to 50 TOPS (marketed) | — | shared LPDDR5X | ~120–128 GB/s (128-bit) | — |
+| AIE-ML tile | 256 int8 MACs/cycle | — | 64 KB local + 512 KB per memory tile | — | — |
+
+| Link | Bandwidth |
+|---|---|
+| NVLink 4 (H100) | 900 GB/s per GPU total (450 each way) |
+| NVLink 5 (Blackwell) | 1.8 TB/s per GPU total |
+| PCIe 5.0 x16 | ~64 GB/s each way (128 GB/s total) |
+| TPU v5p ICI | 1,200 GB/s bidirectional per chip |
 
 ## Energy (Horowitz, 45 nm, ISSCC 2014; the ratios are what matter)
 

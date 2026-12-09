@@ -1,15 +1,15 @@
 # Glossary and Rosetta stone
 
-One concept, every vendor's name for it. Mappings are **loose analogies**: the scale and details differ, so follow the link before relying on one. Draft; rows marked *(verify)* need checking.
+One concept, every vendor's name for it. Mappings are **loose analogies**: the scale and details differ, so follow the link before relying on one.
 
 ## Same idea, different names
 
 | Concept | AMD AI Engine / XDNA | NVIDIA GPU | AMD GPU | Google TPU | CPU |
 |---|---|---|---|---|---|
-| Unit that runs a kernel instance | AIE tile (one VLIW vector core) | SM (many warps) | CU | TensorCore (a whole core with MXUs) *(verify)* | core |
+| Unit that runs a kernel instance | AIE tile (one VLIW vector core) | SM (many warps) | CU | TensorCore (a whole core with MXUs, vector and scalar units) | core |
 | Matrix hardware | AIE vector/matrix unit | Tensor Core (a unit inside an SM) | Matrix core (MFMA) | MXU (systolic array) | AMX, SME |
 | Fast software-managed memory | tile local data memory (32 KB AIE, 64 KB AIE-ML) | shared memory | LDS | VMEM | — (caches are hardware-managed) |
-| Shared on-chip buffer between units | memory tile (AIE-ML and later) | L2, distributed shared memory in clusters *(verify)* | L2 / Infinity Cache | CMEM on some generations *(verify)* | L3 |
+| Shared on-chip buffer between units | memory tile (AIE-ML and later) | L2; distributed shared memory across a thread-block cluster (Hopper+) | L2 / Infinity Cache | CMEM on TPU v4 | L3 |
 | Moving data asynchronously | DMA + buffer descriptors | cp.async, TMA | async copies | DMA, compiler-scheduled | prefetch |
 | Synchronising producer and consumer | locks (binary on AIE, counting semaphores on AIE-ML) | mbarriers, `__syncthreads` | barriers | compiler-scheduled | atomics, fences |
 | Unit of SIMD execution | VLIW slot with vector lanes | warp (32 threads) | wavefront (64, or 32) | vector unit lanes | SIMD register lanes |

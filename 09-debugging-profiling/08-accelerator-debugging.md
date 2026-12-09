@@ -86,7 +86,7 @@ Prompts:
 | | NVIDIA | AMD GPU | AMD AIE / XDNA |
 |---|---|---|---|
 | Debugger | cuda-gdb | rocgdb | simulator, hardware debug, host gdb |
-| Correctness checker | compute-sanitizer | address sanitizer for HIP (verify) | reference comparison, simulator |
+| Correctness checker | compute-sanitizer | AddressSanitizer for HIP (ROCm) | reference comparison, simulator |
 | Timeline | Nsight Systems | Omnitrace / rocprof | runtime traces |
 | Kernel analysis | Nsight Compute | Omniperf | event trace, II reports |
 

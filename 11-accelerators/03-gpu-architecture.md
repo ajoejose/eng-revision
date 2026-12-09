@@ -23,7 +23,7 @@ last_verified: null   # for industry facts
 - AMD equivalents: **CU** (compute unit), **wavefront** of 64 (32 on RDNA), **LDS** for shared memory, **MFMA** matrix instructions.
 
 **Must-know numbers and formulas**
-- H100 SXM: 132 SMs; per SM 64K 32-bit registers (256 KB) and up to 228 KB shared memory; max 64 warps (2048 threads) per SM *(verify)*.
+- H100 SXM: 132 SMs; per SM 64K 32-bit registers (256 KB) and up to 228 KB shared memory; max 64 warps (2048 threads) per SM (NVIDIA Hopper whitepaper).
 - Warp = 32 threads (NVIDIA); wavefront = 64 (AMD CDNA).
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
@@ -53,7 +53,7 @@ A huge kitchen with many identical stations (SMs). Each station has several head
  │     ├── shared memory / L1 (configurable, up to ~228 KB shared on H100)
  │     └── resident warps (up to 64 per SM = 2048 threads)
  ├── L2 cache (shared by all SMs)
- └── HBM (≈3.35 TB/s on H100 SXM)         figures: verify per product
+ └── HBM (≈3.35 TB/s on H100 SXM)         figures: H100 SXM
 ```
 
 **Where the analogy breaks:** cooks in a team can take different branches, but then the team does each branch in turn with some cooks idle (divergence).
@@ -70,7 +70,7 @@ A memory load takes hundreds of cycles. Instead of caches and out-of-order execu
 Registers (largest, fastest storage on the chip: 256 KB per SM on H100) → shared memory (software-managed, banked, per block) and L1 → L2 (shared) → HBM. **Coalescing:** a warp's 32 accesses to consecutive addresses combine into a few wide transactions. **Bank conflicts:** shared memory has 32 banks; lanes hitting different addresses in the same bank serialise.
 
 ### 4. Tensor cores
-Matrix units that compute small matrix multiply-accumulates (e.g. 16×8×16 tiles per instruction) on FP16/BF16/TF32/FP8/INT8 inputs with higher-precision accumulation. They supply most of the GPU's FLOPs: FP32 CUDA cores are an order of magnitude slower. Hopper adds warpgroup-level MMA (wgmma) and the **TMA** for asynchronous tile copies; Blackwell adds further formats and units (verify specifics).
+Matrix units that compute small matrix multiply-accumulates (e.g. 16×8×16 tiles per instruction) on FP16/BF16/TF32/FP8/INT8 inputs with higher-precision accumulation. They supply most of the GPU's FLOPs: FP32 CUDA cores are an order of magnitude slower. Hopper adds warpgroup-level MMA (wgmma) and the **TMA** for asynchronous tile copies; Blackwell adds FP4/FP6 support, **Tensor Memory (TMEM)** for MMA accumulators and the `tcgen05` MMA instructions that can span a pair of SMs.
 
 ### 5. AMD GPU mapping
 Compute unit (CU) ≈ SM; **wavefront** of 64 lanes on CDNA (32 on RDNA) ≈ warp; **LDS** ≈ shared memory; **MFMA** instructions ≈ tensor cores. Code that assumes 32-lane warps must be checked.

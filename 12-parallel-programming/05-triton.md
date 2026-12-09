@@ -76,7 +76,7 @@ Triton shines at fusing: e.g. a softmax that loads a row once, computes max, exp
 Softmax: one program per row, `BLOCK = next_power_of_2(n_cols)`, masked load with `other=-inf`, `tl.max`, `tl.exp`, `tl.sum`, store. GEMM (4096³ BF16): the Triton tutorial matmul with autotuned 128×128×64-style blocks reaches a large fraction of cuBLAS on recent GPUs (measure on yours).
 
 ### 🔬 P2: Going further
-FlashAttention in Triton (online softmax inside the K loop), persistent kernels, TMA descriptors on Hopper (verify current API), and Gluon for explicit layout control.
+FlashAttention in Triton (online softmax inside the K loop), persistent kernels, TMA descriptors on Hopper (`tl.make_tensor_descriptor`, 2–5-D, last dimension contiguous; it needs `triton.set_allocator`), and Gluon for explicit layout control.
 
 ## In my work
 

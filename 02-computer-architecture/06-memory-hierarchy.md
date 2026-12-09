@@ -25,7 +25,7 @@ last_verified: null   # for industry facts
 **Must-know numbers and formulas**
 - DRAM latency ≈ 80–100 ns.
 - DDR5-4800, one 64-bit channel ≈ 38 GB/s; a desktop with 2 channels ≈ 77 GB/s.
-- One HBM3 stack ≈ 1024-bit bus × 6.4 Gb/s ≈ 819 GB/s; H100 ≈ 3.35 TB/s total *(verify)*.
+- One HBM3 stack ≈ 1024-bit bus × 6.4 Gb/s ≈ 819 GB/s; H100 SXM = 3.35 TB/s total (NVIDIA datasheet).
 - Bytes in flight needed = bandwidth × latency (50 GB/s × 100 ns = 5 KB ≈ 78 lines).
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
@@ -76,7 +76,7 @@ Hardware prefetchers detect streams and strides and fetch ahead. Software prefet
 In multi-socket systems each socket has local memory; remote memory is slower and has less bandwidth. Allocate and touch data on the node that uses it (first-touch policy, `numactl`).
 
 ### Running example
-Decode for an 8B BF16 model reads 16 GB of weights per token. On a GPU with 3.35 TB/s: ≈ 4.8 ms per token. On a laptop with ≈ 100 GB/s LPDDR (verify for the platform): ≈ 160 ms per token. Same model, same FLOPs; memory bandwidth decides the speed.
+Decode for an 8B BF16 model reads 16 GB of weights per token. On a GPU with 3.35 TB/s: ≈ 4.8 ms per token. On a Ryzen AI 300 laptop with ≈ 120 GB/s (LPDDR5X-7500 on a 128-bit bus): ≈ 130 ms per token. Same model, same FLOPs; memory bandwidth decides the speed.
 
 ### 🔬 P2: Memory-system details
 Bank conflicts and address interleaving, refresh, memory controller scheduling, CXL-attached memory tiers, and energy per bit across DDR, LPDDR, HBM and on-chip SRAM.
@@ -93,7 +93,7 @@ Prompts:
 |---|---|---|
 | Datacenter GPU / TPU | HBM | ~1–8 TB/s |
 | Desktop CPU | DDR5 | ~60–100 GB/s |
-| Laptop SoC (CPU + GPU + NPU) | LPDDR5X | ~100–270 GB/s (verify per platform) |
+| Laptop SoC (CPU + GPU + NPU) | LPDDR5X | ~120–128 GB/s (Ryzen AI 300, 128-bit) to 256 GB/s (Ryzen AI Max, 256-bit) |
 | Phone SoC | LPDDR | ~50–100 GB/s |
 
 ## Gotchas

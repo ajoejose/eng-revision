@@ -16,7 +16,7 @@ last_verified: null   # for industry facts
 ## ⚡ 2-minute version
 <!-- p0:start -->
 **TL;DR**
-- Datacenter GPUs: **NVIDIA** (Hopper H100/H200, Blackwell B200/GB200), **AMD Instinct** (MI300X/MI325X/MI355X, verify).
+- Datacenter GPUs: **NVIDIA** (Hopper H100/H200, Blackwell B200/GB200), **AMD Instinct** (MI300X, MI325X, MI350 series).
 - Custom accelerators: **Google TPU**, **AWS Trainium/Inferentia**, Microsoft Maia, Meta MTIA.
 - Startups: **Cerebras** (wafer-scale), **Groq** (deterministic LPU), **Tenstorrent** (RISC-V + Tensix cores), SambaNova, and others.
 - Client and edge NPUs: **AMD XDNA** (Ryzen AI), **Intel NPU** (Core Ultra), **Qualcomm Hexagon**, **Apple Neural Engine**.

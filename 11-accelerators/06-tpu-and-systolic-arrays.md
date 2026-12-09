@@ -60,7 +60,7 @@ A bucket brigade. Each person (cell) holds one value, receives a bucket from the
 Preload a block of weights into the cells; stream activation rows in from one side with a skew; each cell multiplies its weight by the passing activation and adds to the partial sum flowing through it. A 128×128 array performs 16,384 multiply-accumulates per cycle with only edge I/O.
 
 ### 2. TPU core organisation
-A TPU chip has one or more **TensorCores** (note: a TPU TensorCore is a whole core, not NVIDIA's per-SM Tensor Core unit). Each has **MXUs** (systolic matrix units, 128×128 in many generations, verify), a **vector unit** for elementwise ops and reductions, a scalar unit for control, and software-managed **VMEM**, fed from HBM. Later generations add SparseCores for embeddings (verify).
+A TPU chip has one or more **TensorCores** (note: a TPU TensorCore is a whole core, not NVIDIA's per-SM Tensor Core unit). Each has **MXUs** (systolic matrix units, 128×128 before v6e, 256×256 on v6e Trillium; all multiplies take bf16 and accumulate in FP32), a **vector unit** for elementwise ops and reductions, a scalar unit for control, and software-managed **VMEM**, fed from HBM. v4, v5p and v6e add SparseCores for embedding lookups (v5p has 4 per chip).
 
 ### 3. Compiler-driven execution
 There's no hardware scheduling of the kind GPUs have. **XLA** fuses operations, tiles them to fit VMEM and MXU shapes, pads to multiples of 128, schedules DMA, and overlaps transfers with compute. Performance depends heavily on shapes compiling well (padding waste, layout choices).
@@ -96,7 +96,7 @@ Prompts:
 
 ## Recall
 - Q:: What is an MXU? ;; A:: The TPU's systolic matrix multiply unit.
-- Q:: Typical MXU size? ;; A:: 128 × 128 (verify per generation).
+- Q:: Typical MXU size? ;; A:: 128 × 128 before TPU v6e; 256 × 256 on v6e (Trillium).
 - Q:: What compiler targets TPUs? ;; A:: XLA.
 - Q:: What is ICI? ;; A:: The TPU inter-chip interconnect.
 - Q:: Dataflow of a classic TPU systolic array? ;; A:: Weight-stationary.

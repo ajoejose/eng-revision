@@ -23,8 +23,8 @@ last_verified: null   # for industry facts
 - **AIE-ML** (AIE2: VEK280, XDNA) adds **memory tiles** (larger shared buffers) and focuses on int8/int4/bf16; **shim tiles** connect the array to the NoC, PL and DDR.
 
 **Must-know numbers and formulas**
-- Local data memory per tile: 32 KB (AIE) vs 64 KB (AIE-ML); memory tile 512 KB (AIE-ML) *(verify against AM009/AM020)*.
-- Program memory per tile: 16 KB *(verify)*.
+- Local data memory per tile: 32 KB (AIE) vs 64 KB (AIE-ML); memory tile 512 KB (AIE-ML) (AMD AM009, AM020, UG1603).
+- Program memory per tile: 16 KB (1024 × 128-bit instructions); AIE-ML: 256 int8 MACs/cycle per tile vs 128 on AIE.
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
@@ -62,19 +62,19 @@ A grid of small workshops, each with one highly skilled worker who can do severa
 
 ### 1. The compute tile
 - **VLIW SIMD processor:** each instruction bundles several operations (loads, stores, vector multiply-accumulate, scalar ops), scheduled by the compiler.
-- **Vector and matrix units:** wide SIMD with large accumulator registers; AIE-ML focuses on int8/int4/bf16 matrix multiplication (verify the exact data types and FP32 support per generation).
-- **Program memory** (16 KB, verify) and **local data memory**: 32 KB on first-generation AIE, 64 KB on AIE-ML, split into banks.
+- **Vector and matrix units:** wide SIMD with large accumulator registers; AIE-ML supports int4/int8/int16/int32 and bf16 vectors (bf16 accumulates in FP32 `accfloat`); AIE-ML v2 adds FP8, FP16 and MX (mx4/mx6/mx9) types (AMD UG1603, UG1583).
+- **Program memory** (16 KB) and **local data memory**: 32 KB on first-generation AIE, 64 KB on AIE-ML, split into banks.
 - **DMA** for moving data between memory and streams, and **locks** for synchronisation.
 
 ### 2. Moving data
 - **Neighbour shared memory:** a core can directly access the data memory of adjacent tiles, so a producer can write a buffer that a neighbour reads with no copy.
 - **Stream switch network:** AXI-Stream connections routed between tiles (circuit-switched, or packet-switched to share links), configured at compile time.
 - **Cascade:** a direct path passing accumulators from one core to the next, for splitting long reductions across tiles.
-- **Memory tiles (AIE-ML and later):** larger shared buffers (512 KB, verify) with their own DMAs that can reshape and broadcast data.
+- **Memory tiles (AIE-ML and later):** larger shared buffers (512 KB in 16 banks) with their own DMAs that can reshape and broadcast data.
 - **Shim tiles:** the array's interface to the NoC, DDR and programmable logic.
 
 ### 3. Synchronisation with locks
-Locks protect buffers between producers and consumers. First-generation AIE uses binary locks with acquire/release on a value; AIE-ML uses counting semaphore-style locks (verify). Ping-pong buffering is two buffers plus locks: the producer acquires an empty buffer, fills it, releases it as full; the consumer acquires a full buffer, uses it, releases it as empty.
+Locks protect buffers between producers and consumers. First-generation AIE has 16 locks per memory module, acquired and released with a value; AIE-ML uses semaphore locks with a 6-bit count, where acquire waits for (and subtracts) a value and release adds one (AMD intrinsics guides UG1583). Ping-pong buffering is two buffers plus locks: the producer acquires an empty buffer, fills it, releases it as full; the consumer acquires a full buffer, uses it, releases it as empty.
 
 ### 4. Static mapping
 Placement of kernels, buffer allocation, stream routes, DMA programs and lock protocols are all fixed at compile time. Benefits: deterministic performance, no runtime scheduling hardware. Costs: dynamic shapes and irregular workloads are hard; compile times and mapping complexity are high.
@@ -83,9 +83,9 @@ Placement of kernels, buffer allocation, stream routes, DMA programs and lock pr
 | | AIE (e.g. VCK190) | AIE-ML / AIE2 (VEK280, XDNA) |
 |---|---|---|
 | Local data memory | 32 KB | 64 KB |
-| Memory tiles | none | yes (≈512 KB each, verify) |
-| Locks | binary | counting (verify) |
-| Data type focus | int and fp32 vector math | int8/int4/bf16 matrix math (verify) |
+| Memory tiles | none | yes (512 KB each) |
+| Locks | value-based acquire/release | 6-bit counting semaphores |
+| Data type focus | int8/16/32, FP32 (bf16 via FP32 unit) | int4/int8/int16 and bf16 matrix math |
 
 ### Running example
 An int8 GEMM tile on AIE-ML: memory tile broadcasts an A tile to a row of compute tiles and a B tile to a column; each compute tile double-buffers its inputs in 64 KB of local memory and accumulates a C block; partial results can pass along the cascade; the shim DMA returns results to DDR.
@@ -105,7 +105,7 @@ This page is your home ground. Prompts to answer in your own words, from public 
 | | AMD AIE | NVIDIA SM | Google TPU TensorCore | Tenstorrent Tensix | Cerebras PE |
 |---|---|---|---|---|---|
 | Control | VLIW, static schedule | SIMT, dynamic warp scheduling | static (XLA), VLIW-like | 5 RISC-V cores + engines | dataflow-triggered |
-| Local memory | 32/64 KB scratchpad | registers + shared memory | VMEM (MBs) | ~1.5 MB SRAM (verify) | 48 KB per PE (verify) |
+| Local memory | 32/64 KB scratchpad | registers + shared memory | VMEM (MBs) | 1.5 MB SRAM per Tensix (Wormhole) | 48 KB per core (WSE-3) |
 | Data movement | DMA + streams + neighbours | loads, cp.async, TMA | DMA, compiler-scheduled | NoC with packet routing | fabric between PEs |
 | Latency hiding | double buffering | warp switching | pipelined DMA | double buffering | streaming |
 
@@ -122,7 +122,7 @@ This page is your home ground. Prompts to answer in your own words, from public 
 - Q:: What do memory tiles add in AIE-ML? ;; A:: Larger on-array shared buffers for staging, reshaping and broadcasting data, reducing trips to DDR.
 - Q:: What does a shim tile do? ;; A:: Interfaces the array with the rest of the system (NoC/DDR, programmable logic) through DMA and stream connections.
 - Q:: Why does AIE need explicit data movement? ;; A:: It has no caches, so local memory is a software-managed scratchpad; DMA programs and buffer descriptors decide what is where and when.
-- Q:: Lock behaviour difference between AIE and AIE-ML? ;; A:: First-generation AIE uses binary acquire/release locks with a value; AIE-ML uses counting semaphore locks *(verify)*.
+- Q:: Lock behaviour difference between AIE and AIE-ML? ;; A:: First-generation AIE uses binary acquire/release locks with a value; AIE-ML uses semaphore locks with 6-bit counts.
 
 ## You can now…
 - [ ] Describe a compute tile, a memory tile and a shim tile.

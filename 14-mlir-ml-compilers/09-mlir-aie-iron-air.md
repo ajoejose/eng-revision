@@ -25,7 +25,7 @@ last_verified: null   # for industry facts
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
 1. *What does an ObjectFIFO abstract away?* — The buffers, locks and DMA descriptors needed to move data between a producer and consumers, including multi-buffering depth and broadcast; you declare the FIFO and acquire/release objects.
-2. *IRON vs AIR?* — IRON: you place compute and connect data movement explicitly, close to the hardware. AIR: a compiler path from higher-level tiled linalg/async code that decides more of the mapping for you *(verify current scope)*.
+2. *IRON vs AIR?* — IRON: you place compute and connect data movement explicitly, close to the hardware. AIR: a compiler path from higher-level tiled linalg/async code that decides more of the mapping for you: `air.launch` → `air.segment` (memory tiles, L2) → `air.herd` (compute tiles, L1), with `air.channel` put/get and async tokens.
 3. *How would a matmul map onto the array?* — Split the output into tiles across compute tiles (rows and columns), stream A and B tiles through memory tiles that broadcast shared operands, accumulate per tile (optionally over cascade), and double-buffer every input.
 
 </details>
@@ -66,7 +66,7 @@ Ops for `aie.tile(col, row)`, `aie.buffer`, `aie.lock`, `aie.core` (region with 
 Python APIs to declare workers (kernels placed on tiles), ObjectFIFOs between them, and a **runtime sequence** describing host-side transfers (shapes, strides of DDR buffers). It emits mlir-aie IR and drives compilation. Its API has evolved between releases; follow the current programming guide.
 
 ### 4. AIR (mlir-air)
-Raises the level further: starting from tiled linalg/scf code with asynchronous constructs (herds of tiles, segments, DMA ops as async tokens), AIR lowers to mlir-aie, making more mapping decisions automatically (verify current scope and status).
+Raises the level further: starting from tiled linalg/scf code with asynchronous constructs (herds of tiles, segments, DMA ops as async tokens), AIR lowers to mlir-aie, making more mapping decisions automatically: herds become per-core kernels, channels become DMAs, buffer descriptors and stream routes, and async tokens become lock synchronisation (mlir-air docs).
 
 ### 5. Core compilation and runtime
 Core code is compiled by **Peano** (llvm-aie, open-source LLVM back end) or AMD's proprietary AIE compiler. Hosts run designs through **XRT**; on Ryzen AI the **amdxdna** driver executes them on the NPU.

@@ -17,7 +17,7 @@ last_verified: null   # for industry facts
 <!-- p0:start -->
 **TL;DR**
 - **Lower precision**: FP8 is standard for training and inference; FP4/MX block-scaled formats are arriving.
-- **Kernel DSLs**: Triton, CuTe DSL, TileLang, Mojo, ThunderKittens: higher-level ways to write near-peak kernels (verify current state).
+- **Kernel DSLs**: Triton, CuTe DSL, TileLang, Mojo, ThunderKittens: higher-level ways to write near-peak kernels (these move quickly; check each project's current release).
 - **MLIR adoption** across vendors for multi-level compilation and new hardware.
 - **Inference dominates**: LLM serving optimisations (batching, KV management, speculative decoding, disaggregation) and on-device AI on NPUs.
 - **Scale**: chiplets, rack-scale systems (NVL72-class), and communication-compute overlap. XDNA sits in the on-device segment, competing on performance per watt.

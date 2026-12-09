@@ -96,8 +96,8 @@ Prompts:
 
 | | PyTorch (torchao, PT2E) | ONNX (QDQ) | TensorRT / ModelOpt | AMD Quark / Ryzen AI tools | llama.cpp |
 |---|---|---|---|---|---|
-| Main formats | int8, int4, FP8 | int8 (QDQ), int4 | int8, FP8, FP4 | int8, int4, bf16 (verify) | many k-quants (2–8 bit) |
-| Methods | PTQ, QAT, GPTQ-style | PTQ via tooling | PTQ, QAT, AWQ | PTQ, QAT (verify) | block quantisation |
+| Main formats | int8, int4, FP8 | int8 (QDQ), int4 | int8, FP8, FP4 | Ryzen AI NPU: CNN int8 or bf16, transformers bf16, LLMs int4 or bf16 | many k-quants (2–8 bit) |
+| Methods | PTQ, QAT, GPTQ-style | PTQ via tooling | PTQ, QAT, AWQ | ONNX-to-ONNX PTQ with calibration (Quark for PyTorch adds QAT) | block quantisation |
 
 ## Gotchas
 

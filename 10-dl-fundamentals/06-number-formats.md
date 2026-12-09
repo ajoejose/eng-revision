@@ -24,7 +24,7 @@ last_verified: null   # for industry facts
 
 **Must-know numbers and formulas**
 - FP32 1/8/23 · TF32 1/8/10 · FP16 1/5/10 · BF16 1/8/7 · FP8 E4M3 1/4/3 (OCP max 448) · E5M2 1/5/2 (max 57344) · FP4 E2M1 (max 6).
-- MXFP8/6/4: E8M0 scale per 32 values; NVFP4: E4M3 scale per 16 values *(verify)*.
+- MXFP8/6/4: E8M0 scale per 32 values; NVFP4: E4M3 scale per 16 values plus an FP32 per-tensor scale (NVIDIA).
 - INT8: −128…127, accumulate in INT32.
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
@@ -69,7 +69,7 @@ Exponent bits give dynamic range; mantissa bits give relative precision (unit ro
 **E4M3** (more precision) for forward tensors, **E5M2** (more range) for gradients. The OCP standard and AMD's FNUZ variants differ in special values (NaN/Inf encoding, negative zero) and therefore exact ranges; conversions between them must be handled explicitly. FP8 is used with per-tensor or per-block scaling factors.
 
 ### 3. Block-scaled formats
-**MX formats** (OCP Microscaling): blocks of 32 elements share an 8-bit power-of-two scale (E8M0), with elements in FP8, FP6, FP4 or INT8. **NVFP4**: FP4 elements with an E4M3 scale per 16 elements (plus a per-tensor scale) (verify details). Scales adapt range locally so 4-bit values stay usable.
+**MX formats** (OCP Microscaling): blocks of 32 elements share an 8-bit power-of-two scale (E8M0), with elements in FP8, FP6, FP4 or INT8. **NVFP4**: FP4 elements with an E4M3 scale per 16 elements (plus an FP32 per-tensor scale). Scales adapt range locally so 4-bit values stay usable.
 
 ### 4. Integer formats
 INT8 and INT4 with scales and zero points ([quantisation](07-quantization.md)); products accumulate in INT32. Integer math is the native fast path on most NPUs, including XDNA.
@@ -78,7 +78,7 @@ INT8 and INT4 with scales and zero points ([quantisation](07-quantization.md)); 
 Inputs can be low precision, but sums of many products need wider accumulators: FP32 for FP16/BF16/FP8 matmuls, INT32 for INT8. Low-precision accumulation (e.g. FP8 accumulation with limited bits on some hardware) needs periodic promotion to FP32.
 
 ### 6. Timeline
-FP32 (training standard) → FP16 mixed precision (Volta, 2017) → BF16 (TPUs, then Ampere) and TF32 (Ampere) → FP8 (Hopper/MI300, 2022–23) → FP4/MX block-scaled (Blackwell and later, 2024–25; verify).
+FP32 (training standard) → FP16 mixed precision (Volta, 2017) → BF16 (TPUs, then Ampere) and TF32 (Ampere) → FP8 (Hopper/MI300, 2022–23) → FP4/MX block-scaled (Blackwell, MI350 and AIE-ML v2, 2024–25).
 
 ### Running example
 The 4096³ GEMM: BF16 inputs = 64 MB, FP8 = 32 MB, FP4 with block scales ≈ 16 MB plus scales. If hardware doubles throughput per halving of bits, FP8 can be ≈2× and FP4 ≈4× BF16 speed, while accumulation stays in FP32.
@@ -89,7 +89,7 @@ Stochastic rounding for low-precision training, scale selection (amax history, d
 ## In my work
 
 Prompts:
-- Which formats does AIE-ML natively support for matrix ops, and how are other formats handled (verify from public docs)?
+- AIE-ML supports int4/int8/int16 and bf16 (FP32 accumulation); AIE-ML v2 adds FP8, FP16 and MX types. How should a compiler handle a model in FP8 on first-generation AIE-ML?
 - How would a compiler choose between BF16 and INT8 paths for a layer on an NPU?
 
 ## Across the industry
@@ -97,10 +97,10 @@ Prompts:
 | Hardware | BF16 | FP8 | FP4 / MX | INT8 |
 |---|---|---|---|---|
 | NVIDIA Hopper | yes | yes | — | yes |
-| NVIDIA Blackwell | yes | yes | yes (verify) | yes |
+| NVIDIA Blackwell | yes | yes | yes (FP4, MXFP4, NVFP4) | yes |
 | AMD MI300 | yes | yes (FNUZ) | — | yes |
-| Google TPU v5 | yes | varies (verify) | — | yes |
-| AMD AIE-ML / XDNA | yes | verify | verify | yes |
+| Google TPU v5p | yes | listed at the BF16 rate | — | yes |
+| AMD AIE-ML / XDNA | yes | AIE-ML v2 only | AIE-ML v2 (mx4/mx6/mx9) | yes |
 
 ## Gotchas
 

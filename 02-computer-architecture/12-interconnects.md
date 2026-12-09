@@ -24,7 +24,7 @@ last_verified: null   # for industry facts
 
 **Must-know numbers and formulas**
 - PCIe Gen4 x16 ≈ 32 GB/s, Gen5 ≈ 64 GB/s, Gen6 ≈ 128 GB/s each way (approx.).
-- NVLink 4 (H100) ≈ 900 GB/s per GPU total *(verify)*.
+- NVLink 4 (H100) = 900 GB/s per GPU total, 450 GB/s each way (NVIDIA datasheet); NVLink 5 (Blackwell) = 1.8 TB/s.
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 

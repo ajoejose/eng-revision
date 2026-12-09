@@ -72,7 +72,7 @@ Vectorise fully (use the widest supported operations); keep accumulators in regi
 Enough columns/tiles to use the array; input bandwidth from shim DMAs sufficient for the compute (roofline at the array level); memory-tile broadcast to avoid duplicate DDR reads; double buffering everywhere; minimal host round trips.
 
 ### Running example: int8 GEMM on a column of tiles
-Each compute tile computes a 64×64 int32 C block from 64×64 int8 A and B tiles (verify sizes against local memory: A + B + C × 2 buffers must fit 64 KB), K-loop over tiles delivered via ObjectFIFOs from a memory tile that broadcasts A across the column; results stream back through the memory tile to the shim.
+Each compute tile computes a 64×64 int32 C block from 64×64 int8 A and B tiles (budget: A 4 KB + B 4 KB + C 16 KB = 24 KB, double-buffered 48 KB, which fits the 64 KB AIE-ML local memory with room for the stack), K-loop over tiles delivered via ObjectFIFOs from a memory tile that broadcasts A across the column; results stream back through the memory tile to the shim.
 
 ### 🔬 P2: Deeper topics
 Packet-switched flows to share routes, cascade-based K-splitting, multi-dimensional DMA access patterns for on-the-fly transposes, trace instrumentation, and runtime reconfiguration between layers.

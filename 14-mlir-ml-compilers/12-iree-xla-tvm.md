@@ -11,14 +11,14 @@ last_verified: null   # for industry facts
 
 # IREE, XLA and TVM
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** IREE, OpenXLA/StableHLO and sharding, TVM Relax/TensorIR/MetaSchedule (verify current status)
+> **Prereqs:** TODO · **Home of:** TODO · **Covers:** IREE, OpenXLA/StableHLO and sharding, TVM Relax/TensorIR/MetaSchedule
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
 **TL;DR**
 - **IREE**: an MLIR-based end-to-end compiler and runtime (StableHLO/TOSA/torch → executables for CPU, GPU, Vulkan and accelerators), with **dispatch regions**, data tiling and microkernels.
-- **OpenXLA/XLA**: compiles StableHLO/HLO for TPUs, GPUs and CPUs; fusion-heavy; **GSPMD** (and its successor Shardy, verify) handles sharding across devices.
-- **TVM**: Relax (graph IR) + TensorIR (loop-level IR) with automatic scheduling (MetaSchedule); used widely for edge targets (verify current direction).
+- **OpenXLA/XLA**: compiles StableHLO/HLO for TPUs, GPUs and CPUs; fusion-heavy; sharding is moving from **GSPMD** to **Shardy**, an MLIR-based partitioner that JAX now uses by default.
+- **TVM**: Relax (graph IR) + TensorIR (loop-level IR) with automatic scheduling (MetaSchedule); the legacy Relay, AutoTVM and Ansor components have been phased out in favour of this flow.
 - Common themes: graph capture → fusion into kernels → tiling/scheduling per target → runtime.
 - Differences: how much is search vs heuristics, runtime design, and how hardware back ends plug in.
 
@@ -58,7 +58,7 @@ TODO
 - Q:: XLA's primary hardware? ;; A:: TPUs (and GPUs).
 - Q:: TVM's loop-level IR? ;; A:: TensorIR.
 - Q:: TVM's auto-scheduler? ;; A:: MetaSchedule.
-- Q:: XLA's sharding approach? ;; A:: GSPMD-style sharding annotations (Shardy newer; verify).
+- Q:: XLA's sharding approach? ;; A:: Shardy (MLIR-based, replacing GSPMD), driven by sharding annotations.
 
 ## You can now…
 - [ ] TODO

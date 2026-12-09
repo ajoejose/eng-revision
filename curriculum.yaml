@@ -64,7 +64,7 @@ sections:
   - [10-linux-internals, Linux internals, brief, 4w, all, "/proc and /sys, ELF, dynamic loader, LD_PRELOAD, cgroups, namespaces"]
   - [11-device-drivers, Device drivers, core, 1w, "runtime,kernel", "char devices, ioctl, mmap of device memory, IRQ top/bottom halves, kernel DMA API, PCIe BARs and MSI-X, XRT → amdxdna, the accel subsystem"]
   - [12-rtos, Real-time operating systems, brief, none, all, "determinism, tasks, queues, semaphores, tick vs tickless, FreeRTOS internals, RTOS vs general-purpose OS"]
-  - [13-boot-process, Boot process, brief, none, all, "UEFI → bootloader → kernel → init; embedded and Versal boot chains (verify against AMD docs)"]
+  - [13-boot-process, Boot process, brief, none, all, "UEFI → bootloader → kernel → init; embedded and Versal boot chains"]
   - [14-virtualization, Virtualisation, brief, none, all, "type 1 vs type 2 hypervisors, containers vs VMs, SR-IOV and passthrough"]
 
 - id: 04-embedded-architecture
@@ -248,7 +248,7 @@ sections:
   - [09-mlir-aie-iron-air, "MLIR-AIE, IRON and AIR", core, 72h, compiler, "public flow from IRON/AIR to the AIE array; ObjectFIFOs; lowering to Peano"]
   - [10-pytorch2-compile, PyTorch 2 compilation, core, 1w, compiler, "Dynamo, guards, graph breaks, AOTAutograd, Inductor, custom ops, torch.export"]
   - [11-triton-compiler, The Triton compiler, brief, 4w, compiler, "Triton's MLIR pipeline, layouts, Gluon"]
-  - [12-iree-xla-tvm, "IREE, XLA and TVM", brief, 4w, compiler, "IREE, OpenXLA/StableHLO and sharding, TVM Relax/TensorIR/MetaSchedule (verify current status)"]
+  - [12-iree-xla-tvm, "IREE, XLA and TVM", brief, 4w, compiler, "IREE, OpenXLA/StableHLO and sharding, TVM Relax/TensorIR/MetaSchedule"]
   - [13-dynamic-shapes, Dynamic shapes, brief, 4w, compiler, "symbolic shapes, bucketing, recompilation"]
   - [14-quantization-lowering, Lowering quantised models, brief, 4w, compiler, "QDQ patterns, requantisation folding (links 10/07)"]
   - [15-data-tiling-and-ukernels, Data tiling and microkernels, brief, none, compiler, "linalg.pack/unpack, encodings, microkernels in IREE"]

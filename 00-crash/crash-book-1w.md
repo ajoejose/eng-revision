@@ -1382,7 +1382,7 @@ How to use: answer every question in Part 1 out loud first. Then check Part 2. R
 - AMD equivalents: **CU** (compute unit), **wavefront** of 64 (32 on RDNA), **LDS** for shared memory, **MFMA** matrix instructions.
 
 **Must-know numbers and formulas**
-- H100 SXM: 132 SMs; per SM 64K 32-bit registers (256 KB) and up to 228 KB shared memory; max 64 warps (2048 threads) per SM *(verify)*.
+- H100 SXM: 132 SMs; per SM 64K 32-bit registers (256 KB) and up to 228 KB shared memory; max 64 warps (2048 threads) per SM (NVIDIA Hopper whitepaper).
 - Warp = 32 threads (NVIDIA); wavefront = 64 (AMD CDNA).
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
@@ -1412,8 +1412,8 @@ How to use: answer every question in Part 1 out loud first. Then check Part 2. R
 - **AIE-ML** (AIE2: VEK280, XDNA) adds **memory tiles** (larger shared buffers) and focuses on int8/int4/bf16; **shim tiles** connect the array to the NoC, PL and DDR.
 
 **Must-know numbers and formulas**
-- Local data memory per tile: 32 KB (AIE) vs 64 KB (AIE-ML); memory tile 512 KB (AIE-ML) *(verify against AM009/AM020)*.
-- Program memory per tile: 16 KB *(verify)*.
+- Local data memory per tile: 32 KB (AIE) vs 64 KB (AIE-ML); memory tile 512 KB (AIE-ML) (AMD AM009, AM020, UG1603).
+- Program memory per tile: 16 KB (1024 × 128-bit instructions); AIE-ML: 256 int8 MACs/cycle per tile vs 128 on AIE.
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
@@ -1429,16 +1429,16 @@ How to use: answer every question in Part 1 out loud first. Then check Part 2. R
 - **What do memory tiles add in AIE-ML?** — Larger on-array shared buffers for staging, reshaping and broadcasting data, reducing trips to DDR.
 - **What does a shim tile do?** — Interfaces the array with the rest of the system (NoC/DDR, programmable logic) through DMA and stream connections.
 - **Why does AIE need explicit data movement?** — It has no caches, so local memory is a software-managed scratchpad; DMA programs and buffer descriptors decide what is where and when.
-- **Lock behaviour difference between AIE and AIE-ML?** — First-generation AIE uses binary acquire/release locks with a value; AIE-ML uses counting semaphore locks *(verify)*.
+- **Lock behaviour difference between AIE and AIE-ML?** — First-generation AIE uses binary acquire/release locks with a value; AIE-ML uses semaphore locks with 6-bit counts.
 
 ### The XDNA NPU
 <sub>[11-accelerators/05-xdna-npu.md](../11-accelerators/05-xdna-npu.md)</sub>
 
 **TL;DR**
-- **XDNA** is AMD's client NPU (Ryzen AI), built from an **AI Engine array** (AIE-ML generation) inside the laptop SoC; **XDNA2** is the larger, faster follow-on (marketed at up to ~50 TOPS int8, verify).
+- **XDNA** is AMD's client NPU (Ryzen AI), built from an **AI Engine array** (AIE-ML generation) inside the laptop SoC; **XDNA2** is the larger, faster follow-on (marketed at up to 50 TOPS for Ryzen AI 300, vs 10–16 TOPS for first-generation XDNA).
 - It shares system memory with CPU and GPU; data reaches the array through shim DMAs, memory tiles and compute tiles.
 - The array can be **partitioned spatially** (column groups for different workloads) and **time-multiplexed** between contexts.
-- Software stack (public): Linux **amdxdna** driver, **XRT** runtime, the open **mlir-aie / IRON** toolchain, and ONNX Runtime with the Vitis AI execution provider for models (verify current names).
+- Software stack (public): Linux **amdxdna** driver, **XRT** runtime, the open **mlir-aie / IRON** toolchain, and, for models, **Ryzen AI Software**: ONNX Runtime with the **Vitis AI Execution Provider** (which partitions the graph between NPU and CPU), the **AMD Quark** quantiser, and ONNX Runtime GenAI (OGA) for LLMs.
 - Its strength is sustained, efficient inference (vision, speech, small LLMs) on battery; bandwidth to shared LPDDR limits large models.
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
@@ -1450,7 +1450,7 @@ How to use: answer every question in Part 1 out loud first. Then check Part 2. R
 </details>
 
 **Recall answers**
-- **Which AIE generation does XDNA use?** — AIE-ML (AIE2); XDNA2 an enhanced version (verify).
+- **Which AIE generation does XDNA use?** — AIE-ML (AIE2); XDNA2 is an enhanced, larger array.
 - **Linux driver for XDNA?** — amdxdna.
 - **Runtime used by the host?** — XRT.
 - **Open-source programming toolchain?** — mlir-aie with IRON.
@@ -1476,7 +1476,7 @@ How to use: answer every question in Part 1 out loud first. Then check Part 2. R
 
 **Recall answers**
 - **What is an MXU?** — The TPU's systolic matrix multiply unit.
-- **Typical MXU size?** — 128 × 128 (verify per generation).
+- **Typical MXU size?** — 128 × 128 before TPU v6e; 256 × 256 on v6e (Trillium).
 - **What compiler targets TPUs?** — XLA.
 - **What is ICI?** — The TPU inter-chip interconnect.
 - **Dataflow of a classic TPU systolic array?** — Weight-stationary.
@@ -1801,7 +1801,7 @@ How to use: answer every question in Part 1 out loud first. Then check Part 2. R
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
 1. *What does an ObjectFIFO abstract away?* — The buffers, locks and DMA descriptors needed to move data between a producer and consumers, including multi-buffering depth and broadcast; you declare the FIFO and acquire/release objects.
-2. *IRON vs AIR?* — IRON: you place compute and connect data movement explicitly, close to the hardware. AIR: a compiler path from higher-level tiled linalg/async code that decides more of the mapping for you *(verify current scope)*.
+2. *IRON vs AIR?* — IRON: you place compute and connect data movement explicitly, close to the hardware. AIR: a compiler path from higher-level tiled linalg/async code that decides more of the mapping for you: `air.launch` → `air.segment` (memory tiles, L2) → `air.herd` (compute tiles, L1), with `air.channel` put/get and async tokens.
 3. *How would a matmul map onto the array?* — Split the output into tiles across compute tiles (rows and columns), stream A and B tiles through memory tiles that broadcast shared operands, accumulate per tile (optionally over cascade), and double-buffer every input.
 
 </details>
@@ -2171,7 +2171,7 @@ How to use: answer every question in Part 1 out loud first. Then check Part 2. R
 
 **Must-know numbers and formulas**
 - FP32 1/8/23 · TF32 1/8/10 · FP16 1/5/10 · BF16 1/8/7 · FP8 E4M3 1/4/3 (OCP max 448) · E5M2 1/5/2 (max 57344) · FP4 E2M1 (max 6).
-- MXFP8/6/4: E8M0 scale per 32 values; NVFP4: E4M3 scale per 16 values *(verify)*.
+- MXFP8/6/4: E8M0 scale per 32 values; NVFP4: E4M3 scale per 16 values plus an FP32 per-tensor scale (NVIDIA).
 - INT8: −128…127, accumulate in INT32.
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
@@ -2932,7 +2932,7 @@ How to use: answer every question in Part 1 out loud first. Then check Part 2. R
 **Must-know numbers and formulas**
 - DRAM latency ≈ 80–100 ns.
 - DDR5-4800, one 64-bit channel ≈ 38 GB/s; a desktop with 2 channels ≈ 77 GB/s.
-- One HBM3 stack ≈ 1024-bit bus × 6.4 Gb/s ≈ 819 GB/s; H100 ≈ 3.35 TB/s total *(verify)*.
+- One HBM3 stack ≈ 1024-bit bus × 6.4 Gb/s ≈ 819 GB/s; H100 SXM = 3.35 TB/s total (NVIDIA datasheet).
 - Bytes in flight needed = bandwidth × latency (50 GB/s × 100 ns = 5 KB ≈ 78 lines).
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
@@ -2994,7 +2994,7 @@ How to use: answer every question in Part 1 out loud first. Then check Part 2. R
 - Square FP32 GEMM, size N, each matrix read or written once: **AI = N/6** (N = 1024 → ≈171 FLOP/B).
 - Square tile T held in fast memory (FP32): **AI ≈ T/4** FLOP/B per load from the slower level.
 - Batch-1 LLM decode (matrix–vector, BF16 weights): **AI ≈ 1 FLOP/B**; at batch B, AI ≈ B.
-- H100 SXM (BF16 dense ≈ 989 TFLOP/s, HBM ≈ 3.35 TB/s): **ridge ≈ 300 FLOP/B** *(verify against the datasheet)*.
+- H100 SXM (BF16 dense ≈ 989 TFLOP/s, HBM ≈ 3.35 TB/s): **ridge ≈ 300 FLOP/B** (989 TFLOP/s and 3.35 TB/s from the NVIDIA datasheet).
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
@@ -3344,7 +3344,7 @@ How to use: answer every question in Part 1 out loud first. Then check Part 2. R
 <sub>[17-industry-landscape/01-hardware-map.md](../17-industry-landscape/01-hardware-map.md)</sub>
 
 **TL;DR**
-- Datacenter GPUs: **NVIDIA** (Hopper H100/H200, Blackwell B200/GB200), **AMD Instinct** (MI300X/MI325X/MI355X, verify).
+- Datacenter GPUs: **NVIDIA** (Hopper H100/H200, Blackwell B200/GB200), **AMD Instinct** (MI300X, MI325X, MI350 series).
 - Custom accelerators: **Google TPU**, **AWS Trainium/Inferentia**, Microsoft Maia, Meta MTIA.
 - Startups: **Cerebras** (wafer-scale), **Groq** (deterministic LPU), **Tenstorrent** (RISC-V + Tensix cores), SambaNova, and others.
 - Client and edge NPUs: **AMD XDNA** (Ryzen AI), **Intel NPU** (Core Ultra), **Qualcomm Hexagon**, **Apple Neural Engine**.

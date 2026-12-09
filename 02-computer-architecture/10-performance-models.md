@@ -29,7 +29,7 @@ last_verified: null    # H100 and XDNA figures below still need checking against
 - Square FP32 GEMM, size N, each matrix read or written once: **AI = N/6** (N = 1024 → ≈171 FLOP/B).
 - Square tile T held in fast memory (FP32): **AI ≈ T/4** FLOP/B per load from the slower level.
 - Batch-1 LLM decode (matrix–vector, BF16 weights): **AI ≈ 1 FLOP/B**; at batch B, AI ≈ B.
-- H100 SXM (BF16 dense ≈ 989 TFLOP/s, HBM ≈ 3.35 TB/s): **ridge ≈ 300 FLOP/B** *(verify against the datasheet)*.
+- H100 SXM (BF16 dense ≈ 989 TFLOP/s, HBM ≈ 3.35 TB/s): **ridge ≈ 300 FLOP/B** (989 TFLOP/s and 3.35 TB/s from the NVIDIA datasheet).
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
@@ -102,7 +102,7 @@ Bytes in flight = bandwidth × latency. To sustain 50 GB/s with 100 ns memory la
 
 ## In my work
 
-The AI Engine array is the roofline story made explicit. Each tile computes only from its own small local memory (32 KB on first-generation AIE, 64 KB on AIE-ML), and every byte gets there by explicit DMA from memory tiles or the shim (sources: AMD AM009 and AM020; verify the figures). So the tiling decision that a GPU's cache makes partly for you is the programmer's or compiler's job on AIE: choose tile sizes so the data stays resident long enough to reach compute-bound, and double-buffer so DMA overlaps compute.
+The AI Engine array is the roofline story made explicit. Each tile computes only from its own small local memory (32 KB on first-generation AIE, 64 KB on AIE-ML), and every byte gets there by explicit DMA from memory tiles or the shim (sources: AMD AM009 and AM020). So the tiling decision that a GPU's cache makes partly for you is the programmer's or compiler's job on AIE: choose tile sizes so the data stays resident long enough to reach compute-bound, and double-buffer so DMA overlaps compute.
 
 Prompts to answer in your own words:
 - Why does an explicitly managed memory hierarchy make the roofline easier to reason about but harder to reach?

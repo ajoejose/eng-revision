@@ -16,5 +16,5 @@ Part A — The machine · home of: synchronisation, atomics (OS view), virtual m
 | 10 | [Linux internals](10-linux-internals.md) | brief | 4w | /proc and /sys, ELF, dynamic loader, LD_PRELOAD, cgroups, namespaces |
 | 11 | [Device drivers](11-device-drivers.md) | core | 1w | char devices, ioctl, mmap of device memory, IRQ top/bottom halves, kernel DMA API, PCIe BARs and MSI-X, XRT → amdxdna, the accel subsystem |
 | 12 | [Real-time operating systems](12-rtos.md) | brief | none | determinism, tasks, queues, semaphores, tick vs tickless, FreeRTOS internals, RTOS vs general-purpose OS |
-| 13 | [Boot process](13-boot-process.md) | brief | none | UEFI → bootloader → kernel → init; embedded and Versal boot chains (verify against AMD docs) |
+| 13 | [Boot process](13-boot-process.md) | brief | none | UEFI → bootloader → kernel → init; embedded and Versal boot chains |
 | 14 | [Virtualisation](14-virtualization.md) | brief | none | type 1 vs type 2 hypervisors, containers vs VMs, SR-IOV and passthrough |

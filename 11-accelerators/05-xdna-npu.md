@@ -16,10 +16,10 @@ last_verified: null   # for industry facts
 ## ⚡ 2-minute version
 <!-- p0:start -->
 **TL;DR**
-- **XDNA** is AMD's client NPU (Ryzen AI), built from an **AI Engine array** (AIE-ML generation) inside the laptop SoC; **XDNA2** is the larger, faster follow-on (marketed at up to ~50 TOPS int8, verify).
+- **XDNA** is AMD's client NPU (Ryzen AI), built from an **AI Engine array** (AIE-ML generation) inside the laptop SoC; **XDNA2** is the larger, faster follow-on (marketed at up to 50 TOPS for Ryzen AI 300, vs 10–16 TOPS for first-generation XDNA).
 - It shares system memory with CPU and GPU; data reaches the array through shim DMAs, memory tiles and compute tiles.
 - The array can be **partitioned spatially** (column groups for different workloads) and **time-multiplexed** between contexts.
-- Software stack (public): Linux **amdxdna** driver, **XRT** runtime, the open **mlir-aie / IRON** toolchain, and ONNX Runtime with the Vitis AI execution provider for models (verify current names).
+- Software stack (public): Linux **amdxdna** driver, **XRT** runtime, the open **mlir-aie / IRON** toolchain, and, for models, **Ryzen AI Software**: ONNX Runtime with the **Vitis AI Execution Provider** (which partitions the graph between NPU and CPU), the **AMD Quark** quantiser, and ONNX Runtime GenAI (OGA) for LLMs.
 - Its strength is sustained, efficient inference (vision, speech, small LLMs) on battery; bandwidth to shared LPDDR limits large models.
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
@@ -55,7 +55,7 @@ A specialist workshop built into an office building. It shares the building's lo
 ## Core concepts
 
 ### 1. Hardware
-XDNA is an AIE-ML array (compute tiles, memory tiles, shim tiles) integrated into Ryzen AI SoCs; XDNA2 is the larger second generation, marketed at up to about 50 TOPS int8 (verify per product). It uses the shared system LPDDR, with on-array SRAM (tile and memory-tile memory) as the working storage.
+XDNA is an AIE-ML array (compute tiles, memory tiles, shim tiles) integrated into Ryzen AI SoCs; XDNA2 is the larger second generation, marketed at up to 50 TOPS on Ryzen AI 300 parts, and able to run up to eight concurrent models (AMD). It uses the shared system LPDDR, with on-array SRAM (tile and memory-tile memory) as the working storage.
 
 ### 2. Partitioning and multitasking
 The array can be divided into column groups so several models or contexts run concurrently, and contexts can be time-multiplexed. That's how background effects and an application model can share the NPU.
@@ -64,13 +64,13 @@ The array can be divided into column groups so several models or contexts run co
 - **amdxdna** Linux driver (in the kernel's accel subsystem), plus the Windows driver.
 - **XRT** user-space runtime: buffer objects, kernels, command submission.
 - **mlir-aie / IRON** and **Peano** for open, low-level programming.
-- Model deployment through ONNX Runtime with AMD's execution provider and quantisation tools (Ryzen AI Software; verify current names and flows).
+- Model deployment through ONNX Runtime with AMD's execution provider and quantisation tools (Ryzen AI Software: export to ONNX → quantise with AMD Quark → run with the Vitis AI EP; LLMs through OGA).
 
 ### 4. Performance limits
 Compute (TOPS) matters for compute-bound layers (convolutions, prefill), but LLM decode is bandwidth-bound: tokens/s ≈ shared memory bandwidth ÷ weight bytes per token. Quantisation (int8, int4) and keeping data on-array as long as possible are the main levers.
 
 ### Running example
-A 7B-parameter model with int4 weights (≈3.5 GB) on a laptop with ≈100 GB/s usable bandwidth (verify for the platform): about 35 ms per token at best, ≈28 tokens/s, regardless of TOPS. A vision model with heavy convolutions, by contrast, can be compute-bound and benefit directly from more TOPS.
+A 7B-parameter model with int4 weights (≈3.5 GB) on a Ryzen AI 300 laptop with ≈120 GB/s peak bandwidth (LPDDR5X-7500, 128-bit): about 29 ms per token at best, ≈34 tokens/s, regardless of TOPS. A vision model with heavy convolutions, by contrast, can be compute-bound and benefit directly from more TOPS.
 
 ### 🔬 P2: System-level details
 Command submission and synchronisation (fences), power management and clock gating per column, preemption and context switching cost, IOMMU and memory isolation between processes, and how the OS schedules NPU work alongside GPU work.
@@ -86,7 +86,7 @@ Public-source prompts:
 
 | | AMD XDNA / XDNA2 | Intel NPU (Core Ultra) | Qualcomm Hexagon NPU | Apple Neural Engine |
 |---|---|---|---|---|
-| Architecture | spatial AIE-ML array | NCE engines + DSPs (verify) | scalar/vector/tensor units | proprietary |
+| Architecture | spatial AIE-ML array | neural compute engines (MAC arrays) + SHAVE DSPs | scalar/vector/tensor units | proprietary |
 | Programming | ONNX Runtime EP, XRT, mlir-aie | OpenVINO | QNN / AI Engine Direct | Core ML |
 | Memory | shared LPDDR | shared LPDDR | shared LPDDR | unified memory |
 | Openness | open low-level toolchain (mlir-aie) | partly open | closed | closed |
@@ -98,7 +98,7 @@ Public-source prompts:
 - **Mixing marketing TOPS (int8, sometimes sparse) with dense or FP numbers.**
 
 ## Recall
-- Q:: Which AIE generation does XDNA use? ;; A:: AIE-ML (AIE2); XDNA2 an enhanced version (verify).
+- Q:: Which AIE generation does XDNA use? ;; A:: AIE-ML (AIE2); XDNA2 is an enhanced, larger array.
 - Q:: Linux driver for XDNA? ;; A:: amdxdna.
 - Q:: Runtime used by the host? ;; A:: XRT.
 - Q:: Open-source programming toolchain? ;; A:: mlir-aie with IRON.

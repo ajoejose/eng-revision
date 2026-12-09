@@ -69,7 +69,7 @@ Full and partial specialisation of class templates (partial not allowed for func
 - **SFINAE** (C++98/11): invalid substitutions remove candidates (`std::enable_if`), with cryptic errors.
 - **`if constexpr`** (C++17): compile-time branches inside one function.
 - **Concepts** (C++20): named requirements (`template <std::integral T>`, `requires` clauses) with readable errors and overloading by constraints.
-- **Static reflection** (C++26): inspect types and generate code at compile time (verify final features).
+- **Static reflection** (C++26): inspect types and generate code at compile time (adopted for C++26).
 
 ### 4. Type traits and variadic templates
 `<type_traits>` queries and transforms types (`is_trivially_copyable_v`, `remove_cvref_t`, `conditional_t`). Variadic templates take parameter packs; fold expressions (`(args + ...)`) combine them.

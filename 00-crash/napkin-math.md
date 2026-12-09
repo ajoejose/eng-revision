@@ -1,6 +1,6 @@
 # Napkin-math drills
 
-Do each on paper in under 3 minutes, then open the worked answer. Formulas are in [numbers.md](numbers.md). Hardware figures are approximate *(verify)*.
+Do each on paper in under 3 minutes, then open the worked answer. Formulas are in [numbers.md](numbers.md). Hardware figures are from vendor datasheets (checked Dec 2026).
 
 **1. Is a 4096 × 4096 × 4096 BF16 GEMM compute- or memory-bound on an H100?**
 <details><summary>Answer</summary>
@@ -38,7 +38,7 @@ FLOPs ≈ 2 × 70e9 × 2048 ≈ 2.9 × 10¹⁴. Available ≈ 2 × 0.5 × 989 TF
 2(n−1)/n × size ÷ bandwidth = 1.75 × 1 GB ÷ 450 GB/s ≈ 3.9 ms, plus latency terms. Overlapping it with the backward pass hides most of it.
 </details>
 
-**7. Does a 7B INT8 model fit and run fast on a laptop NPU sharing ~100 GB/s LPDDR5X?** *(verify bandwidth for your target)*
+**7. Does a 7B INT8 model fit and run fast on a laptop NPU sharing ~100 GB/s LPDDR5X?** (Ryzen AI 300 peaks at ≈120–128 GB/s)
 <details><summary>Answer</summary>
 
 Weights ≈ 7 GB, so it fits in a 16–32 GB laptop. Decode reads 7 GB per token: ≈ 70 ms per token at 100 GB/s → ≈ 14 tokens/s upper bound. Memory bandwidth, not the NPU's TOPS, sets the speed. INT4 halves the bytes: ≈ 35 ms per token → ≈ 28 tokens/s.

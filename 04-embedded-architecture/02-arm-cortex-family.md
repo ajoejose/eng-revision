@@ -26,7 +26,7 @@ last_verified: null   # for industry facts
 
 1. *M vs R vs A profiles?* — M: low-power microcontrollers. R: real-time and safety-critical. A: full application processors with MMU for rich OSes.
 2. *What are AArch64 exception levels?* — EL0 user, EL1 kernel, EL2 hypervisor, EL3 secure monitor.
-3. *Which Cortex cores are in Versal?* — Cortex-A72 (application) and Cortex-R5F (real-time) (verify).
+3. *Which Cortex cores are in Versal?* — Cortex-A72 (application) and Cortex-R5F (real-time), per AMD UG1304.
 
 </details>
 <!-- p0:end -->

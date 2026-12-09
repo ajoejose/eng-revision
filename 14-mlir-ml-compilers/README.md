@@ -15,7 +15,7 @@ Part C — The ML domain · home of: MLIR, bufferization, ML graph optimisations
 | 09 | [MLIR-AIE, IRON and AIR](09-mlir-aie-iron-air.md) | core | 72h | public flow from IRON/AIR to the AIE array; ObjectFIFOs; lowering to Peano |
 | 10 | [PyTorch 2 compilation](10-pytorch2-compile.md) | core | 1w | Dynamo, guards, graph breaks, AOTAutograd, Inductor, custom ops, torch.export |
 | 11 | [The Triton compiler](11-triton-compiler.md) | brief | 4w | Triton's MLIR pipeline, layouts, Gluon |
-| 12 | [IREE, XLA and TVM](12-iree-xla-tvm.md) | brief | 4w | IREE, OpenXLA/StableHLO and sharding, TVM Relax/TensorIR/MetaSchedule (verify current status) |
+| 12 | [IREE, XLA and TVM](12-iree-xla-tvm.md) | brief | 4w | IREE, OpenXLA/StableHLO and sharding, TVM Relax/TensorIR/MetaSchedule |
 | 13 | [Dynamic shapes](13-dynamic-shapes.md) | brief | 4w | symbolic shapes, bucketing, recompilation |
 | 14 | [Lowering quantised models](14-quantization-lowering.md) | brief | 4w | QDQ patterns, requantisation folding (links 10/07) |
 | 15 | [Data tiling and microkernels](15-data-tiling-and-ukernels.md) | brief | none | linalg.pack/unpack, encodings, microkernels in IREE |

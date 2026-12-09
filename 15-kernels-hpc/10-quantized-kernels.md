@@ -87,7 +87,7 @@ XDNA and AIE-ML are int8/int4-first; most kernel work there is quantised GEMM an
 |---|---|---|---|---|---|
 | int8 path | tensor cores (IMMA) | MFMA int8 | VNNI / AMX | dot-product instructions, NPUs | native int8 matrix ops |
 | Weight-only int4 | Marlin, TensorRT-LLM | community kernels | llama.cpp, oneDNN | llama.cpp, vendor SDKs | vendor flows |
-| Block-scaled FP | FP8, NVFP4/MX on Blackwell (verify) | FP8 on MI300 | — | varies | bf16 / int paths |
+| Block-scaled FP | FP8; FP4, MXFP4, NVFP4 on Blackwell | FP8 on MI300 | — | varies | bf16 / int paths |
 
 ## Gotchas
 
