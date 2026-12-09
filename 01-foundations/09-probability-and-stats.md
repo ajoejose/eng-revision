@@ -3,7 +3,7 @@ title: "Probability and statistics"
 tier: brief
 crash: none
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Probability and statistics
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** mean and variance, distributions, softmax as a distribution, measurement noise and confidence intervals for benchmarks
+> **Prereqs:** [linear algebra and calculus](06-linear-algebra-and-calculus.md) · **Home of:** probability and statistics essentials · **Used by:** [performance regression](../16-production-engineering/03-performance-regression.md), [LLM inference](../10-dl-fundamentals/09-llm-inference.md), [numerics](08-numerics.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -39,22 +39,39 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+Two everyday uses: models output probability distributions (softmax, sampling), and every benchmark is a noisy measurement. Without basic statistics you can't tell a real 3% speed-up from noise, or explain temperature and top-p sampling.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+A measurement = true value + noise. Repeat it n times: the **mean** estimates the true value, the **standard deviation** describes the noise, and the uncertainty of the mean shrinks as 1/√n.
+```
+runs (ms): 10.1 10.3 10.0 14.9 10.2      mean 11.1 (pulled by the outlier)   median 10.2 (robust)
+```
 
 ## Core concepts
-TODO
+- **Mean** μ = Σx/n; **variance** σ² = Σ(x − μ)²/n (sample variance divides by n − 1); **standard deviation** σ; **median** and **percentiles** (p50, p90, p99) for skewed data such as latencies.
+- **Standard error** of the mean = σ/√n; 95% confidence interval ≈ mean ± 1.96·σ/√n (large n; use the t-distribution for small n).
+- **Comparing two versions**: if confidence intervals don't overlap, the difference is likely real; for skewed data use non-parametric tests (Mann–Whitney U) or bootstrap the median.
+- **Distributions**: uniform, normal (CLT: means of many samples are ~normal), categorical (token choice), Bernoulli/binomial (pass/fail rates), log-normal (latencies often).
+- **Expectation and variance rules**: E[aX + b] = aE[X] + b; Var(aX) = a²Var(X); variances of independent variables add (why summing many FP rounding errors grows like √n).
+- **Softmax**: p_i = exp(z_i) / Σ exp(z_j); invariant to adding a constant to all z (subtract the max for stability); cross-entropy loss = −log p_correct.
+- **Sampling**: temperature T divides logits (T → 0 approaches greedy argmax, T > 1 flattens); **top-k** keeps the k most likely tokens; **top-p** (nucleus) keeps the smallest set with cumulative probability ≥ p; then renormalise and sample.
+- **Bayes' rule**: P(A|B) = P(B|A)·P(A)/P(B) (base rates, e.g. false alarms from a noisy regression detector).
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+Benchmarking NPU kernels: run warm-ups, take ≥10 measurements, report median with p10/p90, and only claim a speed-up when it exceeds the run-to-run spread. Numerical validation also uses statistics: comparing NPU outputs to a reference by error distributions (max abs error, mean error, cosine similarity), not just a single max.
 
 ## Across the industry
-TODO (one comparison table)
+| Use | Statistic |
+|---|---|
+| Latency SLOs | p50/p95/p99 |
+| Benchmark regressions | median + spread, Mann–Whitney, bootstrap |
+| A/B tests | confidence intervals, significance |
+| LLM decoding | softmax, temperature, top-k/top-p |
 
 ## Gotchas
-TODO
+- Means of latencies hide tail behaviour; report percentiles.
+- Two runs aren't enough to claim anything.
+- Correlated runs (same thermal state, same cache) understate real variance.
 
 ## Recall
 - Q:: Define variance. ;; A:: The mean of squared deviations from the mean.
@@ -64,7 +81,11 @@ TODO
 - Q:: How does the standard error shrink with more runs? ;; A:: As 1/√n.
 
 ## You can now…
-- [ ] TODO
+- [ ] Compute mean, median, standard deviation and a 95% CI for a benchmark
+- [ ] Decide whether a performance change is significant
+- [ ] Explain softmax, temperature, top-k and top-p sampling
 
 ## References
-TODO
+- Blitzstein and Hwang, *Introduction to Probability*
+- Georges et al., Statistically Rigorous Java Performance Evaluation (OOPSLA 2007)
+- Holtzman et al., The Curious Case of Neural Text Degeneration (nucleus sampling, 2020)

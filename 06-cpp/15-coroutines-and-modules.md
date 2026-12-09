@@ -3,7 +3,7 @@ title: "Coroutines and modules"
 tier: brief
 crash: none
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Coroutines and modules
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** coroutine mechanics and promise types, modules vs headers
+> **Prereqs:** [lambdas](06-lambdas.md), [concurrency library](10-concurrency-library.md), [compile and link](../01-foundations/04-compile-and-link.md) · **Home of:** coroutines and modules · **Used by:** [standards C++11 to C++26](16-standards-cpp11-to-cpp26.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -36,22 +36,56 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+Two C++20 features that change how code is structured. **Coroutines** let asynchronous or lazy code read like straight-line code instead of callback chains. **Modules** replace textual `#include` with compiled interfaces to cut build times and stop macro leakage.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+A coroutine is a function the compiler turns into a state machine whose locals live in a **frame**; `co_await` saves the state and returns to the caller; `resume()` continues where it left off.
+```
+caller ──call──▶ coroutine ──co_await (not ready)──▶ suspend, return to caller
+caller/event loop ──handle.resume()──▶ coroutine continues after co_await ──co_return──▶ done
+```
 
 ## Core concepts
-TODO
+**Coroutines**
+- Any function using `co_await`, `co_yield` or `co_return` is a coroutine; its return type's **promise_type** defines behaviour: `get_return_object`, `initial_suspend`, `final_suspend`, `return_value/return_void`, `yield_value`, `unhandled_exception`.
+- **Awaitable** protocol: `await_ready()` (skip suspension?), `await_suspend(handle)` (schedule resumption, e.g. register with an I/O reactor), `await_resume()` (result of the `co_await`).
+- **Frame**: heap-allocated by default (custom `operator new` in the promise), elided when the compiler can prove the lifetime (HALO).
+- **Generators** (C++23 `std::generator<T>`):
+```cpp
+std::generator<int> iota(int n) { for (int i = 0; i < n; ++i) co_yield i; }
+for (int x : iota(5)) use(x);
+```
+- **Task types** (`task<T>` from libraries such as cppcoro, folly::coro, Asio) for async I/O; C++26 `std::execution` integrates with coroutines.
+- Pitfalls: references/pointers captured into a coroutine dangle across suspension; who owns and destroys the handle must be clear.
+
+**Modules**
+```cpp
+// math.cppm
+export module math;
+export int add(int a, int b) { return a + b; }
+// main.cpp
+import math;
+import std;          // C++23 standard library module
+```
+- Compiled once into a binary module interface (BMI); importers read it instead of reparsing headers; macros don't leak in or out; only `export`ed names are visible.
+- Partitions (`module math:detail;`), header units (`import <vector>;`), global module fragment for legacy includes.
+- Build systems must scan dependencies first (CMake 3.28+ with Ninja supports this); compiler support varies.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+Async host runtimes (submit work to the NPU, await completion, chain the next stage) map naturally onto coroutines, replacing callback chains on completion events. Modules matter less today: LLVM/MLIR and most accelerator toolchains are still header-based C++17.
 
 ## Across the industry
-TODO (one comparison table)
+| Language | Async model |
+|---|---|
+| C++20 | stackless coroutines, library-defined tasks |
+| Rust | async/await, futures, executors (tokio) |
+| Python | asyncio coroutines |
+| Go | goroutines (stackful, runtime-scheduled) |
 
 ## Gotchas
-TODO
+- A `co_await` on a temporary that holds references to locals of the caller can dangle.
+- Forgetting to destroy a suspended coroutine's handle leaks its frame.
+- Mixing modules and headers in one project needs careful build configuration; check toolchain support first.
 
 ## Recall
 - Q:: Three coroutine keywords? ;; A:: co_await, co_yield, co_return.
@@ -61,7 +95,11 @@ TODO
 - Q:: How do you use a module? ;; A:: import name;
 
 ## You can now…
-- [ ] TODO
+- [ ] Explain promise types and the awaitable protocol
+- [ ] Write a generator with co_yield
+- [ ] Explain what modules change compared with #include
 
 ## References
-TODO
+- cppreference: Coroutines, Modules
+- Lewis Baker, Asymmetric Transfer blog series on C++ coroutines
+- CMake documentation: cxx_modules

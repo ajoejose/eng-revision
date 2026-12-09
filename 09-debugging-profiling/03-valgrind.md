@@ -3,7 +3,7 @@ title: "Valgrind"
 tier: brief
 crash: none
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Valgrind
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** memcheck, callgrind, cachegrind, massif
+> **Prereqs:** [gdb](01-gdb.md), [sanitizers](02-sanitizers.md) · **Home of:** Valgrind tools · **Used by:** [perf and profiling](04-perf-and-profiling.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -36,22 +36,43 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+Valgrind instruments unmodified binaries, including third-party libraries you can't rebuild with sanitizers. Its cache and call-graph simulators also give exact, deterministic counts that sampling profilers can't.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+Valgrind is a JIT: it translates every instruction of your program into instrumented code running on a synthetic CPU. Nothing escapes it, and everything is 10–50× slower.
+```
+your binary ─▶ Valgrind core (disassemble → IR → instrument → recompile) ─▶ tool: memcheck | callgrind | cachegrind | massif | helgrind
+```
 
 ## Core concepts
-TODO
+- **memcheck** (default): invalid reads/writes, use of uninitialised values (tracks definedness bit by bit), invalid/double frees, mismatched `new`/`free`, leaks.
+```bash
+valgrind --leak-check=full --show-leak-kinds=all --track-origins=yes ./app
+```
+  `--track-origins=yes` shows where uninitialised values came from (slower).
+- **Leak kinds**: definitely lost (no pointer left: real leak), indirectly lost (reachable only from lost blocks), possibly lost (interior pointers), still reachable (pointers exist at exit: often fine).
+- **callgrind**: exact instruction counts per function and call graph; `callgrind_annotate`, **KCachegrind** GUI; can toggle collection around a region.
+- **cachegrind**: simulated I1/D1/LL cache misses and branch mispredicts per line (`cg_annotate`); deterministic, good for comparing code versions; the simulated cache may differ from real hardware.
+- **massif**: heap usage snapshots over time (`ms_print`, massif-visualizer); finds peak memory and who allocated it.
+- **helgrind / DRD**: data race detection (TSan is usually faster and better).
+- **Suppressions** (`--suppressions=file`) silence known issues in third-party libraries; `--gen-suppressions=all` writes them.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+Valgrind is handy for host-side code linked against prebuilt vendor libraries (runtime, drivers' user-space libraries) where an ASan build isn't possible, and massif helps size host memory use of compilers on large models. It can't see device memory and may not support every new instruction set extension.
 
 ## Across the industry
-TODO (one comparison table)
+| Need | Prefer |
+|---|---|
+| Memory errors in your own code | ASan/UBSan (much faster) |
+| Uninitialised reads in prebuilt binaries | memcheck |
+| Deterministic instruction/cache counts | callgrind/cachegrind |
+| Heap profiling | massif, heaptrack, jemalloc profiling |
+| Races | TSan |
 
 ## Gotchas
-TODO
+- Very slow: use small inputs.
+- Custom allocators hide errors from memcheck unless annotated (client requests).
+- Code using unsupported instructions (e.g. some AVX-512 or newer extensions) can crash under Valgrind.
 
 ## Recall
 - Q:: Run memcheck with leak details? ;; A:: valgrind --leak-check=full ./prog.
@@ -61,7 +82,10 @@ TODO
 - Q:: Need to recompile for Valgrind? ;; A:: No, though -g helps.
 
 ## You can now…
-- [ ] TODO
+- [ ] Run memcheck with leak and origin tracking and classify leak kinds
+- [ ] Profile with callgrind and read the result in KCachegrind
+- [ ] Choose Valgrind vs sanitizers for a given bug
 
 ## References
-TODO
+- Valgrind user manual (valgrind.org)
+- Nethercote and Seward, Valgrind: A Framework for Heavyweight Dynamic Binary Instrumentation (PLDI 2007)
