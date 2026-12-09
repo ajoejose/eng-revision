@@ -3,7 +3,7 @@ title: "Modern library types"
 tier: brief
 crash: 4w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Modern library types
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** optional, variant, string_view, span, mdspan, format/print, ranges, `<bit>`
+> **Prereqs:** [language core](01-language-core.md), [templates and generic code](07-templates-and-generic-code.md) · **Home of:** vocabulary types and views · **Used by:** [idioms](14-idioms.md), [standards C++11 to C++26](16-standards-cpp11-to-cpp26.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -36,22 +36,46 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+Old C++ expressed "maybe a value", "one of several types", "a slice of an array" with raw pointers, sentinel values, unions and size parameters. The modern library gives each a named, checked type, which makes interfaces clearer and bugs rarer.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+Two families: **owning vocabulary types** (hold a value) and **non-owning views** (point at someone else's data).
+```
+owning:     optional<T>   variant<A,B,C>   any   expected<T,E>
+views:      string_view   span<T>   mdspan<T, extents, layout>   ranges views
+```
+Views are cheap to copy and pass by value, but must never outlive what they view.
 
 ## Core concepts
-TODO
+- **optional<T>** (C++17): `if (auto v = find(x)) use(*v);`, `value_or(d)`; C++23 adds `and_then`, `transform`, `or_else`.
+- **variant<Ts…>** (C++17): tagged union; `std::visit(overloaded{[](int i){…}, [](float f){…}}, v)`; `holds_alternative`, `get_if`.
+- **expected<T, E>** (C++23): value or error, with monadic chaining; see [error handling](02-error-handling.md).
+- **string_view** (C++17), **span<T>** (C++20): pointer + length; `span<float, 16>` has static extent.
+- **mdspan** (C++23): multidimensional view with extents and a **layout policy** (`layout_right` = row-major, `layout_left` = column-major, `layout_stride`); `submdspan` in C++26.
+```cpp
+std::mdspan A(ptr, M, K);          // 2-D row-major view
+float x = A[i, k];                 // C++23 multidimensional subscript
+```
+- **format / print** (C++20 / C++23): `std::format("{:>8.3f}", x)`, `std::print("{} {}\n", a, b)`; compile-time checked format strings.
+- **Ranges** (C++20): algorithms take ranges (`std::ranges::sort(v)`); lazy views compose: `v | views::filter(pred) | views::transform(f) | views::take(10)`. C++23 adds `zip`, `enumerate`, `chunk`, `ranges::to`.
+- **`<bit>`** (C++20): `bit_cast<uint32_t>(f)` (safe type punning), `popcount`, `countl_zero`, `bit_width`, `has_single_bit`, `rotl`; `byteswap` in C++23.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+`mdspan` is the standard way to pass a tensor tile with shape and layout to a host-side reference or a kernel wrapper without copying, and `span` replaces pointer + size in DMA buffer APIs. `bit_cast` is the correct way to reinterpret float bits (e.g. building bf16 by truncating FP32), replacing UB-prone `reinterpret_cast`.
 
 ## Across the industry
-TODO (one comparison table)
+| Concept | C++ | Elsewhere |
+|---|---|---|
+| maybe value | `optional` | Rust `Option`, Python `None` |
+| value or error | `expected` | Rust `Result`, absl `StatusOr` |
+| tensor view | `mdspan` | Kokkos View, NumPy strides, LLVM/MLIR `MemRefType` |
+| lazy pipelines | ranges | Rust iterators, Python generators |
 
 ## Gotchas
-TODO
+- `string_view` of a temporary `std::string` dangles immediately.
+- `optional<T&>` isn't allowed until C++26.
+- Range views that capture by reference can dangle when returned from functions.
+- `variant` can become valueless if an exception is thrown during assignment.
 
 ## Recall
 - Q:: How do you act on a variant's current type? ;; A:: std::visit with a visitor.
@@ -61,7 +85,10 @@ TODO
 - Q:: Function to reinterpret bits of a float safely? ;; A:: std::bit_cast.
 
 ## You can now…
-- [ ] TODO
+- [ ] Choose between optional, variant, expected and any
+- [ ] Pass tensors as mdspan with explicit layouts
+- [ ] Write a lazy ranges pipeline and std::format output
 
 ## References
-TODO
+- cppreference: Utilities library, Ranges library, std::mdspan, <bit>
+- P0009 (mdspan) and P2300-era library papers

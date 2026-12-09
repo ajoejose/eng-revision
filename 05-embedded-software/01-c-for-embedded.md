@@ -3,7 +3,7 @@ title: "C for embedded"
 tier: brief
 crash: 4w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # C for embedded
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** volatile, restrict, alignment, endianness, packing, bitfields, integer promotion traps
+> **Prereqs:** [C language](../01-foundations/03-c-language.md), [number systems](../01-foundations/01-number-systems.md) · **Home of:** C pitfalls for embedded and systems code · **Used by:** [MMIO and ISRs](02-mmio-and-isrs.md), [peripherals and protocols](04-peripherals-and-protocols.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -36,22 +36,45 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+Embedded and driver code talks to hardware through memory, shares data with interrupt handlers and parses binary protocols. Exactly the corners of C that application code never touches (volatile, alignment, endianness, promotion) decide whether it works.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+The compiler assumes memory only changes when your code changes it, that pointers of different types don't alias, and that integer arithmetic follows promotion rules. Hardware breaks the first assumption; type punning breaks the second; small integer types trip the third.
 
 ## Core concepts
-TODO
+- **volatile**: every read and write happens, in program order relative to other volatile accesses. Use for MMIO registers and ISR-shared flags. Not atomic, not a memory barrier for other data, not for threads (use C11 atomics or barriers).
+```c
+#define UART_SR (*(volatile uint32_t *)0x40011000u)
+while (!(UART_SR & TXE)) { }      // re-read every iteration
+```
+- **restrict** (C99): promises no other pointer accesses the same data in that scope; lets the compiler vectorise and reorder.
+- **Alignment**: types must be at natural alignment on many CPUs; `_Alignas`, `alignof`; DMA buffers often need cache-line alignment.
+- **Packing**: `__attribute__((packed))` removes padding to match wire formats; unaligned members then need byte-wise access (slow, or faults on some Cortex-M/R configurations). Prefer serialising field by field.
+- **Endianness**: x86 and most Arm configs are little-endian; network order is big-endian. Use `htonl`/`ntohl`, `__builtin_bswap32`, or assemble from bytes:
+```c
+uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
+```
+- **Integer promotion**: `uint8_t a = 200, b = 100; a + b` is `int` 300; `(uint8_t)(a + b)` is 44. `~u8` gives a negative `int`. Signed/unsigned comparison converts the signed value (`-1 < 1u` is false).
+- **Shifts**: shifting by ≥ width or shifting negative values is UB/implementation-defined; use unsigned and `1u << n`.
+- **Bitfields**: order, packing and signedness are implementation-defined; don't map them onto hardware registers in portable code; use masks and shifts.
+- **Strict aliasing**: reading a `float` through a `uint32_t*` is UB; use `memcpy` (optimised away) or a union in C.
+- **Fixed-width types**: `<stdint.h>` everywhere; `size_t` for sizes.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+Host-side NPU code (drivers, runtime, firmware interfaces) deals with packed command structures, register maps and little-endian descriptors. AIE kernel code faces the same promotion and alignment issues with vector types: loads must respect vector alignment, and int8 arithmetic promotes unless done in vector/accumulator types.
 
 ## Across the industry
-TODO (one comparison table)
+| Issue | Classic consequence |
+|---|---|
+| missing volatile | polling loop optimised into an infinite loop |
+| packed + unaligned | HardFault on Cortex-M0, slow access elsewhere |
+| endianness | wrong values when parsing network or file formats |
+| promotion | checksum or overflow bugs with uint8/uint16 arithmetic |
 
 ## Gotchas
-TODO
+- `volatile` doesn't order normal memory accesses around it; use barriers (`__DMB()`, `atomic_thread_fence`).
+- `sizeof` of a struct includes padding; never assume it equals the sum of fields.
+- `char` signedness is implementation-defined; use `uint8_t` for bytes.
 
 ## Recall
 - Q:: What does restrict promise? ;; A:: The pointer is the only way to access that object in its scope.
@@ -61,7 +84,11 @@ TODO
 - Q:: Safe way to read a 32-bit big-endian value from a byte buffer? ;; A:: Assemble it with shifts from individual bytes (or memcpy then byte-swap).
 
 ## You can now…
-- [ ] TODO
+- [ ] Use volatile correctly and say what it doesn't do
+- [ ] Parse big-endian fields portably and avoid packed-struct pitfalls
+- [ ] Predict results of integer promotion and signed/unsigned comparisons
 
 ## References
-TODO
+- Barr Group Embedded C Coding Standard
+- SEI CERT C Coding Standard: INT and EXP rules
+- John Regehr, Nine ways to break your systems code using volatile (blog, 2010)

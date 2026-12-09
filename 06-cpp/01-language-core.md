@@ -3,7 +3,7 @@ title: "Language core"
 tier: brief
 crash: 4w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Language core
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** types, references, const, scopes, lifetime, ODR, linkage, namespaces
+> **Prereqs:** [C language](../01-foundations/03-c-language.md) · **Home of:** C++ core language rules · **Used by:** every C++ page
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -36,22 +36,41 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+Most C++ bugs and interview traps come from the core rules: what a reference binds to, when an object lives, what's visible across files. Getting these exact prevents dangling references, ODR violations and link errors.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+Three questions for any name: **what type** (incl. const and reference-ness), **how long does the object live** (storage duration + lifetime), **who can see it** (scope + linkage).
+```
+storage duration:  automatic (stack) | static (globals, static locals) | thread | dynamic (new)
+linkage:           external (other TUs) | internal (this TU) | none (locals)
+```
 
 ## Core concepts
-TODO
+- **const**: read right to left: `const int* p` (pointer to const int), `int* const p` (const pointer), `const int* const p` (both). Member functions marked `const` can't modify members (except `mutable`).
+- **References**: alias, bound once, never null in valid code. `T&` binds lvalues; `const T&` and `T&&` bind temporaries and extend their lifetime to the reference's scope (not through function returns).
+- **Initialisation**: default, value (`T{}` zero-initialises scalars), direct, copy, list (`{}` forbids narrowing), aggregate (designated initialisers in C++20). Uninitialised locals hold indeterminate values (reading is UB; C++26 makes it erroneous behaviour).
+- **auto and decltype**: `auto` drops references and top-level const; `auto&`, `const auto&`, `auto&&` keep them; `decltype(auto)` keeps exactly.
+- **Lifetime**: begins when initialisation completes, ends when the destructor starts. Temporaries die at the end of the full expression. Static locals are initialised once, thread-safely (C++11).
+- **ODR**: exactly one definition of each non-inline function/variable in the program; classes, templates and `inline` functions/variables may be defined in multiple TUs if identical. Violations are often undiagnosed UB.
+- **Linkage**: `static` at namespace scope or unnamed namespace → internal; `extern` declares without defining; `extern "C"` turns off name mangling.
+- **Namespaces**: avoid collisions; `using namespace` in headers is bad practice; ADL finds functions in argument types' namespaces.
+- **Structured bindings** (C++17): `auto [k, v] = *it;`.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+Header-heavy C++ (MLIR, templates, kernels) makes ODR and linkage matter: a helper defined in a header without `inline` gives duplicate-symbol link errors; two TUs with different `#define`s seen by a template give silent ODR violations that look like miscompiles.
 
 ## Across the industry
-TODO (one comparison table)
+| Rule | Typical bug |
+|---|---|
+| Lifetime extension | returning `const T&` to a temporary → dangling |
+| ODR | different struct layout per TU via macros → memory corruption |
+| Linkage | header function without `inline` → multiple definition error |
+| auto | `auto x = vec[0];` copies; `auto& x` was intended |
 
 ## Gotchas
-TODO
+- Lifetime extension doesn't apply to a reference member bound in a constructor's initialiser list from a temporary.
+- `auto x = {1};` is `std::initializer_list<int>`.
+- Most vexing parse: `Widget w();` declares a function; use `Widget w{};`.
 
 ## Recall
 - Q:: What does `const int& r = 5;` do? ;; A:: Binds a const reference to a temporary, extending the temporary's lifetime to that of the reference.
@@ -61,7 +80,10 @@ TODO
 - Q:: Can a reference be reseated? ;; A:: No.
 
 ## You can now…
-- [ ] TODO
+- [ ] Read any const/pointer/reference declaration correctly
+- [ ] Explain lifetime extension and where it fails
+- [ ] Diagnose ODR and linkage errors
 
 ## References
-TODO
+- cppreference: Declarations, Initialization, Object lifetime, Definitions and ODR
+- Stroustrup, *A Tour of C++* (3rd ed.)

@@ -3,7 +3,7 @@ title: "Error handling"
 tier: brief
 crash: 4w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Error handling
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** exceptions and their cost, noexcept, error codes, optional → expected
+> **Prereqs:** [language core](01-language-core.md), [classes and RAII](03-classes-and-raii.md) · **Home of:** error handling · **Used by:** [modern library](12-modern-library.md), [idioms](14-idioms.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -36,22 +36,47 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+Errors must reach someone who can handle them without leaking resources or leaving objects broken. C++ offers several mechanisms with different costs; codebases pick one deliberately (LLVM bans exceptions, most application code uses them).
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+```
+mechanism          cost on success   cost on failure   visible in signature
+exceptions         ~zero             high (unwind)     no (unless noexcept)
+error codes        small (branches)  small             yes, but easy to ignore
+optional/expected  small             small             yes, hard to ignore ([[nodiscard]])
+```
 
 ## Core concepts
-TODO
+- **Exceptions**: `throw` unwinds the stack, running destructors (RAII cleans up), until a matching `catch`. Table-based implementations put unwind info in tables, so the non-throwing path has no extra instructions; throwing costs microseconds.
+- **Exception-safety guarantees**: *basic* (no leaks, invariants hold), *strong* (commit-or-rollback; copy-and-swap), *nothrow* (destructors, swaps, moves ideally).
+- **noexcept**: if an exception escapes, `std::terminate`. `vector` reallocation moves elements only if the move constructor is `noexcept` (otherwise it copies for the strong guarantee).
+- **Destructors** are implicitly `noexcept`; throwing during unwinding terminates.
+- **Error codes**: `std::error_code`, POSIX `errno`; mark returns `[[nodiscard]]`.
+- **std::optional** when "no value" needs no explanation; **std::expected<T, E>** (C++23) when it does:
+```cpp
+std::expected<Buffer, Err> alloc(size_t n);
+auto r = alloc(n).and_then(map_to_device).transform(size_of);
+if (!r) log(r.error());
+```
+- **-fno-exceptions**: common in embedded, kernels, LLVM; `new` failure then aborts, and library code must not throw.
+- **assert** / contracts (C++26) for programmer errors, not runtime conditions.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+LLVM/MLIR code uses `LogicalResult`, `FailureOr<T>` and `llvm::Expected<T>` (which must be checked, or it asserts in debug builds) instead of exceptions; diagnostics are emitted on the op (`op->emitError()`). Device runtimes return status codes (XRT throws in its C++ API, which wrappers often convert).
 
 ## Across the industry
-TODO (one comparison table)
+| Codebase | Style |
+|---|---|
+| LLVM / MLIR | no exceptions; `Expected`, `LogicalResult`, diagnostics |
+| Google style | no exceptions; `absl::Status` / `StatusOr` |
+| Standard library, most apps | exceptions |
+| Rust | `Result<T, E>`, `?` operator, panics for bugs |
 
 ## Gotchas
-TODO
+- Catch by const reference to avoid slicing.
+- Don't use exceptions for normal control flow in hot paths.
+- A function marked `noexcept` that throws terminates without unwinding guarantees.
+- Ignoring an error code silently is the most common bug; use `[[nodiscard]]`.
 
 ## Recall
 - Q:: Three exception-safety guarantees? ;; A:: Basic, strong, nothrow.
@@ -61,7 +86,11 @@ TODO
 - Q:: How do you build without exceptions in GCC/Clang? ;; A:: -fno-exceptions.
 
 ## You can now…
-- [ ] TODO
+- [ ] Choose between exceptions, error codes, optional and expected
+- [ ] State the three exception-safety guarantees and implement strong via copy-and-swap
+- [ ] Explain why noexcept moves matter for vector
 
 ## References
-TODO
+- cppreference: Exceptions, noexcept, std::expected
+- LLVM Programmer's Manual: Error handling (Expected, Error)
+- Herb Sutter, *Exceptional C++*
