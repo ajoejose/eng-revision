@@ -3,7 +3,7 @@ title: "Git"
 tier: brief
 crash: 4w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Git
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** object model, rebase vs merge, bisect, reflog, worktree
+> **Prereqs:** none · **Home of:** git · **Used by:** [contributing upstream](06-contributing-upstream.md), [runbook: miscompile](../16-production-engineering/06-runbook-miscompile.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -36,22 +36,44 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+Every codebase you'll work in uses git, and LLVM/MLIR development relies on rebasing, bisecting and reading history. Understanding the object model makes "scary" operations (rebase, reset, recovering lost work) routine.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+Git is a content-addressed store of snapshots plus movable labels:
+```
+commit C3 ─parent─▶ C2 ─parent─▶ C1          each commit → tree (dirs) → blobs (file contents)
+   ▲                                          refs: main → C3, feature → C5, HEAD → feature
+ main
+```
+Nothing referenced by the reflog is lost for ~90 days.
 
 ## Core concepts
-TODO
+- **Objects**: blob, tree, commit, tag; IDs are hashes of content (SHA-1, SHA-256 optional).
+- **Three areas**: working tree → index (staging, `git add`) → repository (`git commit`).
+- **Branches** are files containing a commit ID; `HEAD` points at the current branch (or a commit: detached HEAD).
+- **Merge vs rebase**: merge creates a commit with two parents, keeping history; rebase replays your commits on a new base, giving linear history and new IDs. Rule: rebase private branches, never rewrite shared history.
+- **Interactive rebase**: `git rebase -i main` to squash, reorder, reword before review.
+- **reset**: `--soft` (move branch, keep staged), `--mixed` (default; keep files), `--hard` (discard changes).
+- **Recovery**: `git reflog` → `git reset --hard HEAD@{3}` or `git branch rescue <id>`.
+- **bisect**: `git bisect start BAD GOOD; git bisect run ./test.sh` (exit 0 good, 1–127 bad, 125 skip).
+- **History search**: `git log -S 'symbol'` (pickaxe), `git log -L :func:file.cpp` (function history), `git blame -w -C`.
+- **worktree**: `git worktree add ../main-build main` for a second checkout sharing the object store.
+- **Others**: `stash`, `cherry-pick`, `revert` (undo by new commit), `git add -p` (partial staging), `git commit --fixup` + `rebase --autosquash`.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+LLVM upstream requires a linear history (PRs squashed or rebased); downstream forks (vendor LLVM/MLIR) rebase or merge from upstream regularly, and bisecting across those merges is how regressions get pinned to an upstream change.
 
 ## Across the industry
-TODO (one comparison table)
+| Workflow | Where |
+|---|---|
+| PR + squash/rebase merge | LLVM (GitHub), most open source |
+| Stacked diffs | Meta (Phabricator/Sapling), Graphite users |
+| Monorepo, Gerrit | Google, Android, Chromium |
 
 ## Gotchas
-TODO
+- `git push --force` on a shared branch destroys others' work; use `--force-with-lease`.
+- A rebase with conflicts in many commits: resolve once with `rerere` enabled.
+- Large binaries bloat history forever; use Git LFS or keep them out.
 
 ## Recall
 - Q:: What is HEAD? ;; A:: A pointer to the current commit or branch.
@@ -61,7 +83,11 @@ TODO
 - Q:: Automate bisect with a test? ;; A:: git bisect run ./test.sh.
 
 ## You can now…
-- [ ] TODO
+- [ ] Explain commits, trees, blobs, refs and HEAD
+- [ ] Rebase interactively and recover lost commits with reflog
+- [ ] Automate a bisect with a test script
 
 ## References
-TODO
+- Pro Git (git-scm.com/book), chapters 2, 3, 7 and 10
+- git documentation: git-bisect, git-rebase, git-reflog
+- LLVM documentation: GitHub workflow

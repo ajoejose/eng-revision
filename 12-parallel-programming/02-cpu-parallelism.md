@@ -3,7 +3,7 @@ title: "CPU parallelism"
 tier: brief
 crash: 4w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # CPU parallelism
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** threads, OpenMP, intrinsics, thread pools
+> **Prereqs:** [models overview](01-models-overview.md), [concurrency library](../06-cpp/10-concurrency-library.md), [SIMD and vector](../02-computer-architecture/09-simd-and-vector.md) · **Home of:** CPU parallel programming · **Used by:** [GEMM: naive to peak](../15-kernels-hpc/12-gemm-naive-to-peak.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -36,22 +36,45 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+CPUs still run reference implementations, pre/post-processing, compilers themselves and many inference workloads. Peak CPU throughput = cores × SIMD width × FMA units × frequency, and you only reach it by using threads and SIMD together.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+```
+peak FP32 = cores × (SIMD lanes × 2 FLOP per FMA × FMA units) × GHz
+e.g. 16 cores × (8 lanes × 2 × 2 FMA units) × 3 GHz ≈ 1.5 TFLOP/s (AVX2)
+```
+Threads multiply by cores, SIMD by lanes, until memory bandwidth (~50–100 GB/s on a desktop, several hundred on servers) caps it.
 
 ## Core concepts
-TODO
+- **OpenMP**:
+```cpp
+#pragma omp parallel for reduction(+:sum) schedule(static)
+for (int i = 0; i < n; ++i) sum += a[i] * b[i];
+#pragma omp parallel for collapse(2)     // nested loops
+#pragma omp simd                          // ask for vectorisation
+```
+  `schedule(static)` for uniform work, `dynamic`/`guided` for imbalanced; `OMP_NUM_THREADS`, `OMP_PROC_BIND=close`, `OMP_PLACES=cores` for pinning.
+- **Task parallelism**: thread pools, TBB (`parallel_for`, flow graph), `std::execution::par` algorithms, OpenMP tasks.
+- **SIMD**: auto-vectorisation; intrinsics (`_mm256_fmadd_ps`, `_mm512_dpbusd_epi32` VNNI for int8, NEON `vfmaq_f32`, SVE); portable libraries (Highway, xsimd, `std::simd`).
+- **Matrix extensions**: Intel AMX (tile registers, BF16/INT8), Arm SME; used by oneDNN and PyTorch CPU paths.
+- **Pitfalls**: **false sharing** (threads write different variables on one 64-byte line → pad/align to cache lines), load imbalance, oversubscription (nested parallel regions), NUMA (first-touch allocation places pages on the node that touches them first), memory-bandwidth saturation.
+- **Scaling check**: plot speedup vs threads; a plateau well below core count means bandwidth-bound.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+Host reference implementations (used to validate NPU outputs) need to be fast enough to test large models: an OpenMP-parallel, vectorised reference GEMM runs tests in seconds instead of minutes. The [GEMM lab](../labs/gemm/README.md) shows the tiled version; adding `#pragma omp parallel for` over output tiles is the next step.
 
 ## Across the industry
-TODO (one comparison table)
+| Library | CPU parallelism |
+|---|---|
+| oneDNN | JIT AVX-512/AMX kernels, OpenMP/TBB threading |
+| OpenBLAS, BLIS | hand-tuned micro-kernels + threading |
+| PyTorch CPU | ATen parallel_for (OpenMP), oneDNN, Inductor C++ codegen |
+| llama.cpp | hand-written SIMD per ISA, thread pool |
 
 ## Gotchas
-TODO
+- Parallel FP reductions change results run to run unless the order is fixed.
+- `#pragma omp parallel for` on a loop with a carried dependence gives wrong results silently.
+- Hyper-threads share FMA units; compute-bound code may not gain from them.
 
 ## Recall
 - Q:: OpenMP pragma for a parallel sum? ;; A:: #pragma omp parallel for reduction(+:sum).
@@ -61,7 +84,12 @@ TODO
 - Q:: Load imbalance fix? ;; A:: Dynamic or guided scheduling, or finer-grained tasks.
 
 ## You can now…
-- [ ] TODO
+- [ ] Compute a CPU's peak FLOP/s from its specs
+- [ ] Parallelise loops with OpenMP reductions, scheduling and pinning
+- [ ] Detect and fix false sharing and NUMA problems
 
 ## References
-TODO
+- OpenMP API specification and examples (openmp.org)
+- Intel Intrinsics Guide
+- Arm NEON/SVE intrinsics reference
+- Ulrich Drepper, What Every Programmer Should Know About Memory (2007)
