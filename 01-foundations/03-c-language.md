@@ -3,7 +3,7 @@ title: "The C language"
 tier: brief
 crash: 4w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # The C language
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** types, pointers, arrays, structs, memory layout, storage duration, preprocessor
+> **Prereqs:** [number systems](01-number-systems.md) · **Home of:** C fundamentals · **Used by:** [C for embedded](../05-embedded-software/01-c-for-embedded.md), [compile and link](04-compile-and-link.md), [C++ language core](../06-cpp/01-language-core.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -40,22 +40,41 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+C is the language of kernels, drivers, firmware, runtimes and ABIs; C++ inherits its memory model. Reading and writing correct C (pointers, layout, lifetimes) is a baseline requirement for systems roles.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+Memory is a big byte array; every object occupies a range of it; a pointer is an address plus a type that says how to interpret what's there and how far `p + 1` moves.
+```c
+int a[4] = {1,2,3,4};
+int *p = a;          // a decays to &a[0]
+*(p + 2) == a[2];    // pointer arithmetic in units of sizeof(int)
+```
 
 ## Core concepts
-TODO
+- **Types**: `char` (1 byte, signedness implementation-defined), `short`, `int`, `long` (sizes vary by platform: `long` is 8 bytes on Linux x86-64, 4 on Windows), `float`, `double`; use `<stdint.h>` (`int32_t`, `uint8_t`) and `size_t`.
+- **Pointers**: `&x`, `*p`, `p->field`, `NULL`; `void*` for generic memory; function pointers `int (*f)(int)`. Valid arithmetic only within an array (and one past the end).
+- **Arrays**: contiguous; decay to pointers in most expressions and in function parameters (`void f(int a[])` is `int *a`): pass the length separately. Multi-dimensional arrays are row-major.
+- **Strings**: `char` arrays ending in `'\0'`; `strlen` is O(n); buffer overflows come from missing terminators or bounds.
+- **Structs**: members in declaration order with padding for alignment; `sizeof` includes trailing padding; `offsetof` gives member offsets.
+- **Storage duration and scope**: automatic (stack), static (globals and `static` locals, zero-initialised), allocated (`malloc`/`calloc`/`realloc`/`free`). `static` at file scope also means internal linkage.
+- **const and volatile** qualifiers; read declarations right to left.
+- **Preprocessor**: `#include`, `#define` (parenthesise macro args and bodies), `#if/#ifdef`, include guards or `#pragma once`, `__FILE__`, `__LINE__`.
+- **Undefined behaviour**: out-of-bounds access, use-after-free, double free, signed overflow, uninitialised reads, strict-aliasing violations, null dereference: the compiler may assume none happen.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+Driver interfaces, XRT's C API and firmware structures are C; AIE kernel code is C++ but its buffers are raw pointers into local memory with explicit sizes, so pointer arithmetic, alignment and bounds discipline from C apply directly.
 
 ## Across the industry
-TODO (one comparison table)
+| Where C dominates | Why |
+|---|---|
+| Linux kernel, drivers | control over memory and layout |
+| Embedded firmware, RTOS | small runtime, predictable code |
+| Stable ABIs (CUDA driver API, Vulkan, OpenCL) | every language can call C |
 
 ## Gotchas
-TODO
+- `sizeof(arr)` inside a function taking `int arr[]` gives the pointer size.
+- Macros evaluate arguments multiple times (`MAX(i++, j)`).
+- `realloc` may move the block; keep the returned pointer, and don't lose the original on failure.
 
 ## Recall
 - Q:: What is a dangling pointer? ;; A:: A pointer to memory that has been freed or gone out of scope.
@@ -66,7 +85,11 @@ TODO
 - Q:: What is undefined about reading an uninitialised local? ;; A:: Its value is indeterminate; reading it is undefined behaviour in most cases.
 
 ## You can now…
-- [ ] TODO
+- [ ] Explain pointer arithmetic, array decay and struct padding with examples
+- [ ] Name the storage durations and what initialises each
+- [ ] List common UB in C and how to avoid it
 
 ## References
-TODO
+- Kernighan and Ritchie, *The C Programming Language* (2nd ed.)
+- Jens Gustedt, *Modern C*
+- SEI CERT C Coding Standard

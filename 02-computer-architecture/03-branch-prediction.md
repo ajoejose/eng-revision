@@ -3,7 +3,7 @@ title: "Branch prediction"
 tier: brief
 crash: 4w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Branch prediction
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** static vs dynamic prediction, BTB, misprediction cost, branchless code
+> **Prereqs:** [pipelining](02-pipelining.md) · **Home of:** branch prediction · **Used by:** [ILP, OoO and VLIW](04-ilp-ooo-vliw.md), [UB and performance](../06-cpp/13-undefined-behaviour-and-performance.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -39,22 +39,42 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+Roughly one in five to seven instructions is a branch. A deep pipeline can't wait ~15 cycles for each to resolve, so CPUs guess and execute speculatively. Prediction accuracy is often 95–99%; the remaining mispredictions can still dominate data-dependent code.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+```
+fetch ──predict (direction + target)──▶ keep fetching speculatively
+         ... branch resolves in EX ...
+correct → nothing lost        wrong → flush younger instructions, refetch (~15–20 cycles lost)
+```
 
 ## Core concepts
-TODO
+- **Static prediction**: backward taken / forward not taken; compiler hints (`[[likely]]`, `__builtin_expect`) mostly affect code layout today.
+- **Dynamic prediction**:
+  - **2-bit saturating counter** per branch: needs two wrong outcomes to flip.
+  - **Global history** (gshare): XOR branch address with recent outcomes to capture correlations.
+  - **TAGE / perceptron** predictors: multiple history lengths, used in modern cores.
+- **BTB** (branch target buffer): predicts the target address; **return stack buffer** for function returns; indirect predictors for virtual calls and switch tables.
+- **Cost model**: mispredict rate × penalty. 10% mispredicts on a branch per element at 15 cycles = 1.5 cycles per element.
+- **Branchless code**: `cmov`/`csel`, select via masks, `min/max`, lookup tables, arithmetic on booleans. Compilers often if-convert simple cases; vectorised code uses masks naturally.
+- **Sorted vs unsorted data**: the classic demo: summing elements > 128 is several times faster on sorted input because the branch becomes predictable.
+- **Speculation side effects**: Spectre-class attacks use mispredicted paths to leak data through caches; mitigations (retpolines, barriers) cost performance.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+GPUs and AIE cores don't predict per lane: GPUs mask divergent lanes (both paths execute), and VLIW cores like AIE use predication and zero-overhead loops. Kernel code therefore avoids data-dependent branches in inner loops and uses selects/masks, the same technique as branchless CPU code.
 
 ## Across the industry
-TODO (one comparison table)
+| Hardware | Branch handling |
+|---|---|
+| OoO CPUs | TAGE-class predictors, deep speculation |
+| GPUs (SIMT) | divergence → masked execution of both paths |
+| VLIW DSP/AIE | predication, hardware loops, exposed branch delay |
+| MCUs (Cortex-M) | simple prediction, short pipeline, small penalty |
 
 ## Gotchas
-TODO
+- Branchless isn't always faster: it does both computations; for well-predicted branches, branches win.
+- Microbenchmarks with repeating patterns train the predictor and hide real costs.
+- Virtual calls in hot loops cost indirect-branch prediction slots.
 
 ## Recall
 - Q:: Cost of a branch misprediction? ;; A:: Roughly 15–20 cycles of flushed work.
@@ -64,7 +84,11 @@ TODO
 - Q:: What does a global history predictor use? ;; A:: The outcomes of recent branches to predict the current one.
 
 ## You can now…
-- [ ] TODO
+- [ ] Explain 2-bit counters, global history, BTB and return stack
+- [ ] Estimate misprediction cost for a loop
+- [ ] Rewrite a data-dependent branch as branchless code
 
 ## References
-TODO
+- Hennessy and Patterson, *Computer Architecture*, chapter 3
+- Seznec, A New Case for the TAGE Branch Predictor (MICRO 2011)
+- Kocher et al., Spectre Attacks (2019)

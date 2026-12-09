@@ -3,7 +3,7 @@ title: "Compiling and linking"
 tier: brief
 crash: 4w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Compiling and linking
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** preprocess → compile → assemble → link, object files, symbols, relocations, static vs shared libraries, visibility, loader basics
+> **Prereqs:** [C language](03-c-language.md) · **Home of:** the build pipeline, symbols and libraries · **Used by:** [reading assembly](05-reading-assembly.md), [CMake](../08-build-and-codebases/01-cmake.md), [Linux internals](../03-os/10-linux-internals.md), [other tools](../09-debugging-profiling/09-other-tools.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -36,22 +36,41 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+"Undefined reference", "multiple definition", "symbol not found at runtime", ABI mismatches between libraries: these errors come from the build pipeline, not your logic. Large C++ projects (LLVM, PyTorch, vendor runtimes) also rely on shared libraries, plugins and symbol visibility.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+```
+a.c ─cpp─▶ a.i ─cc1─▶ a.s ─as─▶ a.o ┐
+b.c ─────────────────────────▶ b.o ┼─ ld ─▶ app (executable) ─ at run time ld.so loads libfoo.so
+              libfoo.a / libfoo.so ┘
+```
+`gcc -E` (preprocess), `-S` (to assembly), `-c` (to object), default (link). `-save-temps` keeps every stage.
 
 ## Core concepts
-TODO
+- **Object files** (ELF .o): sections (.text, .data, .bss, .rodata), a **symbol table** (defined: `T`, `D`, `B`; undefined: `U`), and **relocations** (places to patch once addresses are known).
+- **Linking**: resolve each undefined symbol to exactly one definition; merge sections; apply relocations. Archive (.a) members are pulled in only if they resolve something still undefined, so **order matters** (`-lfoo` after the objects that need it).
+- **Errors**: undefined reference (missing definition, wrong library order, C/C++ mangling mismatch, missing template instantiation); multiple definition (non-inline definition in a header included twice).
+- **Static vs shared**: static copies code into the binary (simple deployment, bigger); shared loads at run time (shared memory, updates, but versioning and search-path issues). `-fPIC` required for shared libraries.
+- **Dynamic linking**: ld.so maps libraries, resolves symbols through the **GOT/PLT** (lazy binding by default); search order: RPATH/RUNPATH, `LD_LIBRARY_PATH`, `/etc/ld.so.cache`. `dlopen`/`dlsym` load plugins at run time.
+- **Visibility**: `-fvisibility=hidden` + `__attribute__((visibility("default")))` on the public API: smaller export tables, faster loading, fewer clashes. Symbol versioning (`GLIBC_2.34`) keeps old binaries working.
+- **Name mangling**: C++ encodes namespaces and types in symbol names (`_ZN4mlir…`); `extern "C"` disables it for C-compatible APIs. `c++filt` demangles.
+- **ABI**: calling convention, type layout, name mangling, exception tables; mixing libraries built with different `_GLIBCXX_USE_CXX11_ABI` or compilers can break.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+LLVM/MLIR-based tools link dozens of static or shared libraries; a common failure is linking a pass plugin against a different LLVM build than the host tool (symbol mismatches at `dlopen`). PyTorch extensions and Python bindings (pybind11/nanobind) are shared libraries loaded by Python, where visibility and the C++ ABI flag matter.
 
 ## Across the industry
-TODO (one comparison table)
+| Tool | Role |
+|---|---|
+| GNU ld, gold, lld, mold | linkers (lld/mold much faster for big C++) |
+| ld.so (glibc), musl loader | dynamic loaders |
+| nm, readelf, objdump, ldd | inspection |
+| LTO plugins | link-time optimisation across objects |
 
 ## Gotchas
-TODO
+- Static library order: dependencies must come after dependents (or use `--start-group`).
+- Two copies of the same static library in different shared objects means two copies of its globals.
+- `LD_LIBRARY_PATH` set in your shell but not in CI explains "works on my machine".
 
 ## Recall
 - Q:: Name the four build stages. ;; A:: Preprocess, compile, assemble, link.
@@ -62,7 +81,12 @@ TODO
 - Q:: What does the dynamic loader do? ;; A:: At program start (or dlopen), finds shared libraries, maps them into memory and resolves their symbols.
 
 ## You can now…
-- [ ] TODO
+- [ ] Walk a source file through all four build stages with the right gcc flags
+- [ ] Diagnose undefined-reference and multiple-definition errors
+- [ ] Explain GOT/PLT, RPATH/RUNPATH and symbol visibility
 
 ## References
-TODO
+- John Levine, *Linkers and Loaders*
+- Ian Lance Taylor's linker blog series (2007)
+- Ulrich Drepper, How To Write Shared Libraries
+- man ld(1), ld.so(8)
