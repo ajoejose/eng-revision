@@ -178,7 +178,8 @@ Review time per page: core ≈ 45 min, brief ≈ 15 min, ⚡ box alone ≈ 5 min
 ### Weeks 4–18 — Pass 2, depth in interview-value order (≈ 5–6 pages reviewed per week)
 
 - [x] **Fact check (Dec 2026):** all *(verify)* markers resolved against vendor datasheets and official docs; hardware table in `00-crash/numbers.md` rebuilt.
-- [x] **Drafted:** all 81 core pages written in full (Dec 2026). What's left in Pass 2 is my review and rewrite of each page in my own voice, plus full depth for brief pages where useful.
+- [x] **Drafted:** all 189 pages written in full: 81 core and 108 brief (Dec 2026).
+- [ ] **Pass 2 review:** my own read-through of each page (status draft → reviewed), rewriting in my own voice and recording recall scores with `tools/quiz.py`.
 Build order differs from reading order on purpose: the most valuable sections first.
 
 | Weeks | Sections |
