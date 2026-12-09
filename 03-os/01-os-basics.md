@@ -3,7 +3,7 @@ title: "OS basics"
 tier: brief
 crash: 4w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # OS basics
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** kernel vs user mode, system calls, interrupts vs exceptions vs traps, kernel designs
+> **Prereqs:** [ISA](../02-computer-architecture/01-isa.md) · **Home of:** OS fundamentals · **Used by:** every OS page, [device drivers](11-device-drivers.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -39,22 +39,40 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+Programs share one machine; the OS makes that safe and fair. It isolates processes, multiplexes CPUs and memory, and wraps hardware in a stable interface. Every performance question that crosses into the kernel (I/O, memory mapping, launching work on an accelerator) starts here.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+```
+user mode:    app ── libc ──┐                      ring 3 / EL0
+                            │ syscall (trap)
+kernel mode:  syscall table → subsystems (sched, mm, vfs, net, drivers)   ring 0 / EL1
+                            │
+hardware:     CPU, MMU, timers, devices ── interrupts ──▶ kernel handlers
+```
+The kernel is entered three ways: system calls (deliberate), exceptions (caused by the current instruction), interrupts (from devices, asynchronous).
 
 ## Core concepts
-TODO
+- **Privilege levels**: x86 rings 0/3; Arm exception levels EL0 (user), EL1 (kernel), EL2 (hypervisor), EL3 (secure monitor). Privileged instructions (page-table base, interrupt masking, I/O) fault in user mode.
+- **System calls**: libc wrapper puts the syscall number and args in registers, executes `syscall` (x86-64) or `svc #0` (AArch64); the kernel validates args, does the work, returns. `vDSO` makes some calls (`clock_gettime`) run in user space without a mode switch.
+- **Exceptions**: page fault (handled transparently or SIGSEGV), divide by zero (SIGFPE), illegal instruction (SIGILL), breakpoint (debugger).
+- **Interrupts**: device signals via the interrupt controller (APIC, GIC); top half (fast, in interrupt context) + bottom half (softirq, tasklet, workqueue, threaded IRQ).
+- **Kernel designs**: monolithic (Linux, BSD: drivers in kernel, fast calls), microkernel (seL4, QNX: drivers as user processes, isolation, IPC cost), hybrid (Windows NT, XNU).
+- **Costs**: syscall ~0.1–1 µs (more with mitigations), context switch ~1–5 µs plus cache/TLB effects; **io_uring** batches I/O through shared rings to cut syscalls.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+Driving an NPU crosses this boundary constantly: XRT calls into the `amdxdna` kernel driver with `ioctl`s to create contexts, allocate and map buffers (`mmap`), and submit commands; completions come back as interrupts. Keeping submissions batched and buffers pre-mapped avoids paying syscall and mapping costs per inference.
 
 ## Across the industry
-TODO (one comparison table)
+| OS | Kernel type | Accelerator interface |
+|---|---|---|
+| Linux | monolithic + modules | DRM/accel subsystem drivers (`amdxdna`, `habanalabs`, `ivpu`), ioctls |
+| Windows | hybrid | WDDM/MCDM drivers for GPUs and NPUs |
+| QNX, seL4 | microkernel | user-space drivers |
 
 ## Gotchas
-TODO
+- A syscall in a hot loop (e.g. `clock_gettime` without vDSO, small `read`s) can dominate runtime.
+- Interrupt handlers must not sleep; long work goes to bottom halves.
+- "Kernel" is ambiguous: OS kernel vs compute kernel.
 
 ## Recall
 - Q:: Why does user mode exist? ;; A:: To protect the system: user code can't run privileged instructions or access other processes' memory.
@@ -64,7 +82,11 @@ TODO
 - Q:: How do you reduce syscall overhead? ;; A:: Batch work per call, use mmap or io_uring, avoid syscalls in hot loops.
 
 ## You can now…
-- [ ] TODO
+- [ ] Explain user vs kernel mode and how a syscall enters the kernel
+- [ ] Distinguish interrupts, exceptions and traps with examples
+- [ ] Compare monolithic and microkernel designs
 
 ## References
-TODO
+- Arpaci-Dusseau, *Operating Systems: Three Easy Pieces* (OSTEP), chapters 4–6
+- Linux kernel documentation: accel subsystem
+- Love, *Linux Kernel Development*

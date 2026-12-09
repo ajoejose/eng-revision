@@ -3,7 +3,7 @@ title: "Deadlocks"
 tier: brief
 crash: 4w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Deadlocks
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** Coffman conditions, prevention, avoidance, detection, priority inversion and inheritance
+> **Prereqs:** [atomics and synchronisation](04-atomics-and-synchronization.md) · **Home of:** deadlocks and priority inversion · **Used by:** [concurrency library](../06-cpp/10-concurrency-library.md), [runbook: NPU hang](../16-production-engineering/08-runbook-npu-hang.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -36,22 +36,43 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+Deadlocks freeze systems with no error message. They come from simple, local decisions (lock A then B here, B then A there) that only fail under specific timing, so they're found in production. The same structure appears in dataflow hardware as hangs.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+A **wait-for graph**: an edge T1 → T2 when T1 waits for something T2 holds. A cycle = deadlock.
+```
+T1 holds A, wants B ──▶ T2 holds B, wants A ──▶ T1      (cycle)
+```
 
 ## Core concepts
-TODO
+- **Coffman conditions** (all four needed): mutual exclusion, hold and wait, no preemption, circular wait. Remove one and deadlock can't happen.
+- **Prevention**:
+  - **Lock ordering**: global order (by address, by level) → no circular wait. Lock-order checkers: Linux **lockdep**, TSan's deadlock detector.
+  - **All at once**: `std::scoped_lock(a, b)` / `std::lock` (try-and-back-off algorithm).
+  - **Try-lock with back-off**, timeouts (`try_lock_for`).
+  - Avoid holding locks while calling unknown code (callbacks) or doing I/O.
+- **Avoidance**: banker's algorithm (grant only if a safe completion order exists); rarely used outside textbooks.
+- **Detection and recovery**: find cycles in the wait-for graph; kill or roll back a victim (databases do this).
+- **Livelock**: tasks keep reacting to each other without progress (both back off and retry in sync); fix with randomised back-off.
+- **Starvation**: a task never gets the resource (unfair locks, priority scheduling).
+- **Priority inversion**: low-priority L holds a lock high-priority H needs; medium M preempts L; H waits on M indefinitely. Fixes: **priority inheritance** (L temporarily gets H's priority; `PTHREAD_PRIO_INHERIT`), **priority ceiling**. Mars Pathfinder (1997) resets were fixed by enabling inheritance in VxWorks.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+AIE designs deadlock the same way: core A holds a buffer (acquired lock) and waits for an output buffer that core B will only free after reading A's output, or a DMA waits for a buffer that a core never releases. Lock-acquire order and buffer counts (ObjectFIFO depth ≥ 2 for overlap) are the hardware version of lock ordering; see the [NPU hang runbook](../16-production-engineering/08-runbook-npu-hang.md).
 
 ## Across the industry
-TODO (one comparison table)
+| Domain | Deadlock tool/practice |
+|---|---|
+| Linux kernel | lockdep validator |
+| C++/Go | TSan, Go's runtime "all goroutines are asleep" detection |
+| Databases | wait-for graph detection, victim abort |
+| GPUs | `__syncthreads` in divergent code hangs; compute-sanitizer synccheck |
+| Dataflow (AIE, FPGA) | buffer-depth analysis, simulation, traces |
 
 ## Gotchas
-TODO
+- Recursive locking of a non-recursive mutex self-deadlocks.
+- Condition-variable waits without a predicate can miss notifications and hang.
+- Lock ordering must include locks taken inside library calls.
 
 ## Recall
 - Q:: What is a wait-for graph? ;; A:: A graph of which task waits for which; a cycle means deadlock.
@@ -61,7 +82,12 @@ TODO
 - Q:: Famous priority-inversion incident? ;; A:: Mars Pathfinder, 1997.
 
 ## You can now…
-- [ ] TODO
+- [ ] State the four Coffman conditions and break each
+- [ ] Fix a two-lock deadlock with ordering or scoped_lock
+- [ ] Explain priority inversion and inheritance with the Pathfinder example
 
 ## References
-TODO
+- Coffman, Elphick and Shoshani, System Deadlocks (1971)
+- OSTEP chapter 32
+- Linux kernel documentation: lockdep design
+- Glenn Reeves, What really happened on Mars (1997)

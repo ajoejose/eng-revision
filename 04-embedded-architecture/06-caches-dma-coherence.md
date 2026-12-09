@@ -3,7 +3,7 @@ title: "Caches, DMA and coherence in SoCs"
 tier: brief
 crash: 4w
 roles: [runtime, kernel]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Caches, DMA and coherence in SoCs
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** cache clean/invalidate for DMA, DMB/DSB/ISB barriers, memory attributes, ACE/ACP ports, SMMU
+> **Prereqs:** [caches](../02-computer-architecture/05-caches.md), [coherence and consistency](../02-computer-architecture/07-coherence-and-consistency.md), [I/O, interrupts and DMA](../02-computer-architecture/11-io-interrupts-dma.md) · **Home of:** cache maintenance and barriers for DMA · **Used by:** [MMIO and ISRs](../05-embedded-software/02-mmio-and-isrs.md), [heterogeneous SoC](08-heterogeneous-soc.md), [device drivers](../03-os/11-device-drivers.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -36,22 +36,40 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+CPU caches and DMA engines both access memory, but on many SoCs the DMA doesn't look in the CPU's cache. Without explicit maintenance, the device reads stale memory or the CPU reads stale cache. These bugs are intermittent and depend on timing and cache state, which makes them notoriously hard to find.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+```
+CPU writes buffer → data sits dirty in cache → DMA reads DRAM → device sees OLD data      (need CLEAN before DMA reads)
+Device writes DRAM → CPU cache still holds old line → CPU reads OLD data                 (need INVALIDATE before CPU reads)
+```
 
 ## Core concepts
-TODO
+- **Clean** (write back dirty lines, keep valid) before handing a buffer to a device to read (to-device / `DMA_TO_DEVICE`).
+- **Invalidate** (drop cached lines) before the CPU reads data a device wrote (`DMA_FROM_DEVICE`); do it after the DMA completes (and often before starting, to avoid dirty lines being evicted on top of incoming data).
+- **Clean + invalidate** for bidirectional buffers.
+- **Cache-line alignment**: buffers must start and end on line boundaries (64 B typical); otherwise invalidating a shared line destroys a neighbour's data.
+- **Linux DMA API**: `dma_alloc_coherent` (uncached or coherent memory), streaming `dma_map_single`/`dma_sync_single_for_cpu/device`; the API does the right maintenance per platform.
+- **Barriers (Arm)**: **DMB** orders memory accesses before/after it; **DSB** waits until prior accesses complete (e.g. before telling a device to start); **ISB** flushes the pipeline so later instructions see changed system state. Typical: write descriptor → DSB → write doorbell register.
+- **Memory types**: Normal (cacheable, reorderable, speculative) vs Device (nGnRnE etc.: no caching, no speculation, ordered); MMIO must be Device memory.
+- **Hardware coherence**: **ACE/CHI** interconnects let masters snoop caches; **ACP** (accelerator coherency port) lets a device read/write through the CPU's L2; I/O-coherent ports (ACE-Lite) make device reads see CPU caches. Coherence costs bandwidth and power, so many accelerators use non-coherent paths for bulk data.
+- **SMMU**: translation and isolation for device addresses (see [virtual memory hardware](../02-computer-architecture/08-virtual-memory-hardware.md)).
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+On Versal, PL accelerators and the AIE array exchange data with Arm-side buffers through the NoC and DDR; XRT's buffer objects and `sync` calls (`bo.sync(XCL_BO_SYNC_BO_TO_DEVICE)`) are exactly clean/invalidate operations. Forgetting a sync gives "first run correct, second run stale" bugs.
 
 ## Across the industry
-TODO (one comparison table)
+| Platform | Coherence approach |
+|---|---|
+| Zynq/Versal | HP (non-coherent) vs HPC/ACE-Lite (I/O-coherent) ports, ACP |
+| x86 + PCIe devices | DMA is snooped by default (coherent) |
+| Phone SoCs | mix of I/O-coherent and non-coherent masters per engine |
+| GPUs/NPUs in SoCs | coherent for small control data, non-coherent bulk transfers |
 
 ## Gotchas
-TODO
+- Invalidate on an unaligned buffer corrupts adjacent variables.
+- Speculative prefetch can pull lines back into the cache during the DMA; invalidate after completion too.
+- `volatile` doesn't do cache maintenance or ordering for normal memory.
 
 ## Recall
 - Q:: What does 'clean' mean for a cache line? ;; A:: Write a dirty line back to memory, keeping it valid.
@@ -61,7 +79,12 @@ TODO
 - Q:: Device vs normal memory attribute? ;; A:: Device memory isn't cached or speculatively accessed and keeps strict ordering; normal memory allows caching and reordering.
 
 ## You can now…
-- [ ] TODO
+- [ ] Say when to clean, invalidate or both for each DMA direction
+- [ ] Place DMB/DSB/ISB correctly in a descriptor-then-doorbell sequence
+- [ ] Choose coherent vs non-coherent ports for a data path
 
 ## References
-TODO
+- Arm Architecture Reference Manual: cache maintenance and barriers
+- Linux kernel documentation: DMA API (DMA-API-HOWTO)
+- AMD Zynq UltraScale+ TRM (UG1085): coherency
+- XRT documentation: buffer objects and sync

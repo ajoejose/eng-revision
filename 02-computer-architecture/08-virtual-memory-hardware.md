@@ -3,7 +3,7 @@ title: "Virtual memory hardware"
 tier: brief
 crash: 4w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Virtual memory hardware
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** MMU, page tables, TLB, page walks, TLB reach, huge pages
+> **Prereqs:** [caches](05-caches.md) · **Home of:** MMU, TLB and page walks · **Used by:** [OS memory management](../03-os/06-memory-management.md), [virtual memory](../03-os/07-virtual-memory.md), [caches, DMA and coherence](../04-embedded-architecture/06-caches-dma-coherence.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -39,22 +39,43 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+Virtual memory gives isolation and flexible allocation, but every load and store needs a translation. The hardware (MMU, TLB, page-walk caches) makes that nearly free on hits; misses are a hidden performance cost for large working sets, and devices need the same machinery (IOMMU) for DMA.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+```
+VA ─▶ TLB hit? ─yes─▶ PA ─▶ cache/memory
+        │ no
+        ▼
+     page walk: CR3/TTBR → L4 → L3 → L2 → L1 entry   (up to 4 memory reads, often cached)
+        ▼
+     fill TLB, retry       (no valid entry → page fault → OS)
+```
 
 ## Core concepts
-TODO
+- **x86-64 4-level paging**: 48-bit VA split 9+9+9+9 bits of table indices + 12-bit page offset; each table is one 4 KB page of 512 entries. 5-level (LA57) for 57-bit VA.
+- **Page-table entry**: physical frame number + bits: present, writable, user, accessed, dirty, NX (no-execute), cacheability/memory type.
+- **TLB**: small, fast cache of translations; split L1 I/D TLBs (tens of entries) and a larger unified L2 TLB (~1–3K entries). ASIDs/PCIDs tag entries so context switches needn't flush.
+- **TLB reach** = entries × page size: 1536 × 4 KB ≈ 6 MB; with 2 MB pages ≈ 3 GB. Random access over large arrays (embeddings, hash tables) thrashes the TLB with 4 KB pages.
+- **Huge pages**: 2 MB/1 GB on x86, 64 KB/2 MB/1 GB on Arm (with 4 KB granule); Linux THP (transparent) or explicit hugetlbfs.
+- **Page-walk caches** keep upper-level entries; walks then often need just one memory access.
+- **Virtually indexed, physically tagged L1** caches overlap translation with cache lookup.
+- **IOMMU / SMMU**: translate device DMA addresses with per-device page tables; give isolation (a device can only touch mapped memory) and let devices use scattered physical pages as contiguous.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+Accelerator buffers are mapped through the IOMMU so the NPU sees contiguous device addresses; mapping costs (IOMMU page-table updates, TLB invalidations) are why runtimes reuse buffers. On the host side, huge pages help large weight arrays used by reference implementations.
 
 ## Across the industry
-TODO (one comparison table)
+| Platform | Translation feature |
+|---|---|
+| x86-64 | 4/5-level tables, PCID, 2 MB/1 GB pages |
+| Arm64 | 4/16/64 KB granules, ASIDs, SMMU for devices |
+| NVIDIA GPUs | GPU MMU with large pages, unified memory faults |
+| AMD GPUs/NPUs | GPU VM / IOMMU (AMD-Vi), SVA (shared virtual addressing) |
 
 ## Gotchas
-TODO
+- TLB misses don't show as cache misses; check `dTLB-load-misses` in perf.
+- THP can add latency spikes (compaction) in latency-sensitive services.
+- Changing a mapping needs TLB shootdowns across cores (IPIs), costly at scale.
 
 ## Recall
 - Q:: What does the MMU do? ;; A:: Translates virtual to physical addresses and enforces permissions.
@@ -64,7 +85,12 @@ TODO
 - Q:: What is a page walk? ;; A:: Reading page-table entries level by level to find a translation.
 
 ## You can now…
-- [ ] TODO
+- [ ] Walk a virtual address through 4-level page tables
+- [ ] Compute TLB reach and when huge pages help
+- [ ] Explain what an IOMMU does for DMA
 
 ## References
-TODO
+- Intel SDM Vol. 3, chapter 4 (Paging)
+- Arm ARM: VMSAv8-64
+- OSTEP chapters 18–20
+- Linux kernel documentation: Transparent Hugepage Support

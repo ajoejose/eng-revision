@@ -3,7 +3,7 @@ title: "Processes and threads"
 tier: brief
 crash: 4w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Processes and threads
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** PCB, states, context switch cost, fork/exec/wait, copy-on-write, kernel vs user threads, TLS
+> **Prereqs:** [OS basics](01-os-basics.md) · **Home of:** processes and threads · **Used by:** [scheduling](03-scheduling.md), [IPC](09-ipc.md), [concurrency library](../06-cpp/10-concurrency-library.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -39,22 +39,45 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+Processes give isolation (one crash doesn't take down others); threads give cheap parallelism inside one address space. Choosing between them, and knowing what each costs, is a basic systems design decision.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+```
+process A: [address space: code | data | heap | mmap | stack T1 | stack T2]  + files, signals, PID
+           threads T1, T2: own registers, stack, TLS; share everything else
+process B: separate address space (talks to A only via IPC)
+```
+Linux implements both as `task_struct`s; threads are tasks that share an `mm` (memory descriptor).
 
 ## Core concepts
-TODO
+- **States**: new → ready ⇄ running → blocked (waiting for I/O/lock) → ready …; terminated → zombie until the parent `wait()`s.
+- **Context switch**: save registers, switch kernel stack, (for processes) switch page-table base (CR3/TTBR); TLB flush is avoided with ASIDs/PCIDs. Indirect cost (cold caches) often exceeds the direct ~1–5 µs.
+- **fork/exec/wait**:
+```c
+pid_t pid = fork();                 // child gets copy-on-write copy of the address space
+if (pid == 0) { execvp("ls", argv); _exit(127); }   // replace image
+int status; waitpid(pid, &status, 0);              // reap child, avoid zombie
+```
+  Copy-on-write: pages are shared read-only until one side writes, then copied. `posix_spawn`/`vfork` avoid the copy when exec follows immediately.
+- **Threads**: `pthread_create` / `std::thread` → `clone()` with shared VM, files, signal handlers. 1:1 kernel threads on Linux; green threads/coroutines multiplex many user tasks on few kernel threads.
+- **TLS**: `thread_local int x;` (C++), `__thread` (GCC); each thread gets its own copy (errno is thread-local).
+- **Orphans** get re-parented to init (or a subreaper); **zombies** hold a PID until reaped.
+- **Signals**: asynchronous notifications (SIGINT, SIGTERM, SIGCHLD, SIGSEGV); only async-signal-safe functions may be called in handlers.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+Compiler drivers spawn subprocesses (assemblers, linkers, the AIE compiler for each core), while host runtimes use threads (compile in parallel, wait on device completion). Python-based flows (IRON) use multiprocessing to get around the GIL for parallel compilation.
 
 ## Across the industry
-TODO (one comparison table)
+| Model | Example |
+|---|---|
+| Process per worker | PostgreSQL, Chrome (site isolation), Python multiprocessing |
+| Thread pool | most C++ servers, PyTorch intra-op threads |
+| Async / coroutines | Go goroutines, Rust tokio, C++20 coroutines |
 
 ## Gotchas
-TODO
+- `fork()` in a multithreaded program copies only the calling thread; locks held by others stay locked in the child.
+- Forgetting to reap children leaks zombies (and PIDs).
+- Large processes forking (e.g. for a shell command) pay page-table copy costs even with COW.
 
 ## Recall
 - Q:: Name process states. ;; A:: New, ready, running, blocked (waiting), terminated.
@@ -64,7 +87,11 @@ TODO
 - Q:: What is TLS? ;; A:: Thread-local storage: per-thread instances of a variable.
 
 ## You can now…
-- [ ] TODO
+- [ ] Draw the process state diagram and explain each transition
+- [ ] Write fork/exec/wait correctly and explain copy-on-write
+- [ ] Choose processes vs threads vs coroutines for a design
 
 ## References
-TODO
+- OSTEP chapters 4–5 and 26–27
+- man fork(2), execve(2), wait(2), clone(2)
+- Kerrisk, *The Linux Programming Interface*
