@@ -3,7 +3,7 @@ title: "Leveling"
 tier: brief
 crash: 4w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Leveling
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** level mapping across companies, what each level is expected to show
+> **Prereqs:** [behavioural and seniority](06-behavioural-and-seniority.md) · **Home of:** leveling · **Used by:** [questions to ask](08-questions-to-ask.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -36,22 +36,47 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+The level you're hired at sets pay bands, scope and promotion timeline for years. With about 5.5 years of experience in a specialised field, you're near the senior boundary at most companies, where the gap between two adjacent levels can be larger than any salary negotiation.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+Levels measure **scope of impact and independence**, not years:
+```
+junior   → solves well-defined tasks with guidance
+mid      → owns features independently
+senior   → owns a significant project/area end to end; makes the technical calls; mentors
+staff    → sets direction across teams; solves ambiguous problems with org-wide impact
+principal→ shapes company/industry direction
+```
 
 ## Core concepts
-TODO
+| Rough band | Google | Meta | Amazon | Microsoft | AMD | Apple |
+|---|---|---|---|---|---|---|
+| Entry | L3 | E3 | SDE I (L4) | 59–60 | MTS (entry) | ICT2 |
+| Mid | L4 | E4 | SDE II (L5) | 61–62 | MTS | ICT3 |
+| Senior | L5 | E5 | SDE III (L6) | 63–64 | SMTS | ICT4 |
+| Staff | L6 | E6 | Principal (L7) | 65–67 | PMTS | ICT5 |
+Mappings are approximate; check levels.fyi for current bands and pay by location.
+
+- **What decides level**: design/domain rounds (depth, trade-offs, handling ambiguity), how you describe past scope ("I owned X, decided Y, it achieved Z"), and references to cross-team influence.
+- **Senior signals**: you chose the approach and can defend alternatives; you shipped something used by others; you unblocked or mentored people; you handled a production problem end to end.
+- **Staff signals**: you defined what the team should build; your work changed how other teams operate (a compiler infrastructure others build on, a methodology adopted across teams).
+- **Negotiation**: ask the recruiter for the target level early; if under-levelled, ask what evidence would support the higher level and offer it (another design round, references). A level up typically changes total compensation more than any in-band negotiation.
+- **Titles at startups** are inflated; compare scope and equity, not titles.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+Framing NPU compiler work for a senior level: own the story of one significant piece end to end (e.g. a kernel family or a lowering path for a model class): what problem, which design you chose and why, what numbers changed, who else used it. Contract roles can under-signal scope; spell out ownership explicitly.
 
 ## Across the industry
-TODO (one comparison table)
+| Company type | Level emphasis |
+|---|---|
+| Big tech | formal ladders, calibrated committees |
+| Chip vendors (AMD, NVIDIA, Intel, Qualcomm) | technical depth, domain expertise weighs heavily |
+| Startups | breadth, speed, ownership; levels looser |
 
 ## Gotchas
-TODO
+- Accepting a lower level "to get in" often costs a year or more to recover.
+- Over-claiming team results as your own is visible in follow-up questions.
+- Different countries' offices of the same company may have different bands; compare after tax and cost of living.
 
 ## Recall
 - Q:: Google's senior level? ;; A:: L5.
@@ -61,7 +86,11 @@ TODO
 - Q:: Which round most affects level? ;; A:: System or domain design rounds, along with how you describe past scope.
 
 ## You can now…
-- [ ] TODO
+- [ ] Map levels across major companies
+- [ ] Describe past work with senior-level signals
+- [ ] Negotiate level before compensation
 
 ## References
-TODO
+- levels.fyi
+- Will Larson, *Staff Engineer*
+- Tanya Reilly, *The Staff Engineer's Path*

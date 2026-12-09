@@ -3,7 +3,7 @@ title: "Convolutional networks"
 tier: brief
 crash: 4w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Convolutional networks
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** convolution, pooling, depthwise and pointwise, receptive field
+> **Prereqs:** [layers and ops](02-layers-and-ops.md) · **Home of:** CNNs · **Used by:** [convolution kernels](../15-kernels-hpc/08-convolution.md), [sparsity and MoE](11-sparsity-and-moe.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -39,22 +39,43 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+Convolutional networks made deep learning work for vision and still dominate on-device vision, audio front ends and many edge NPU workloads (detection, segmentation, super-resolution, camera pipelines). NPU benchmarks and customer models are full of them.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+A small filter slides over the image; the same weights are reused at every position (weight sharing), so the layer detects a pattern anywhere. Stacking layers grows what each output "sees" (receptive field).
+```
+input H×W×C_in  ─ conv K×K, C_out filters ─▶  H_out×W_out×C_out
+each output = dot product of a K×K×C_in patch with one filter
+```
 
 ## Core concepts
-TODO
+- **Output size**: H_out = ⌊(H + 2·pad − dilation·(K − 1) − 1)/stride⌋ + 1 (without dilation: (H + 2·pad − K)/stride + 1).
+- **FLOPs**: 2 · N · H_out · W_out · C_out · C_in · K_h · K_w. **Params**: C_out · C_in · K_h · K_w (+ C_out bias).
+- **Pooling**: max/average over windows; global average pooling before the classifier.
+- **Variants**:
+  - **1×1 (pointwise)**: per-pixel linear layer across channels (a GEMM).
+  - **Depthwise**: one K×K filter per channel (groups = C); FLOPs / C_out of a dense conv.
+  - **Depthwise separable** (MobileNet): depthwise + pointwise ≈ 8–9× fewer FLOPs than dense 3×3, but lower arithmetic intensity.
+  - **Grouped**, **dilated** (bigger receptive field, same params), **transposed** (upsampling).
+- **Normalisation and activation**: Conv → BatchNorm → ReLU; at inference BN folds into the conv's weights and bias.
+- **Architectures**: ResNet (residual connections), MobileNet/EfficientNet (efficient blocks), YOLO-family (detection), U-Net (segmentation); ConvNeXt shows modernised CNNs match ViTs on many tasks.
+- **Receptive field**: grows by (K − 1)·(product of earlier strides) per layer.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+CNNs are the classic NPU workload: dense convolutions map well to the AIE-ML array, while depthwise layers, odd strides and small spatial sizes late in the network are where utilisation drops. Fusing Conv + folded BN + ReLU + requant into one kernel per layer is standard.
 
 ## Across the industry
-TODO (one comparison table)
+| Model family | NPU behaviour |
+|---|---|
+| ResNet-50 | dense 3×3/1×1 convs; high utilisation; classic benchmark |
+| MobileNet / EfficientNet | depthwise-heavy; memory-bound layers dominate |
+| YOLO | mix of convs, upsampling, concat; post-processing on CPU |
+| ViT | attention + MLP instead of conv |
 
 ## Gotchas
-TODO
+- PyTorch default layout is NCHW; most accelerators prefer NHWC; conversions cost time.
+- "Same" padding with even kernel sizes is asymmetric; frameworks differ.
+- FLOP counts in papers sometimes count MACs, not FLOPs (factor of 2).
 
 ## Recall
 - Q:: Output size formula? ;; A:: (in + 2·pad − kernel) / stride + 1.
@@ -64,7 +85,11 @@ TODO
 - Q:: What is the receptive field? ;; A:: The input region that influences one output value.
 
 ## You can now…
-- [ ] TODO
+- [ ] Compute output size, FLOPs and params of a conv layer
+- [ ] Explain depthwise separable convolutions and their efficiency trade-off
+- [ ] Fold BatchNorm into a preceding convolution
 
 ## References
-TODO
+- Stanford CS231n notes: Convolutional Neural Networks
+- Howard et al., MobileNets (2017)
+- He et al., Deep Residual Learning (ResNet, 2015)

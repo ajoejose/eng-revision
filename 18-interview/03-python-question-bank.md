@@ -3,7 +3,7 @@ title: "Python question bank"
 tier: brief
 crash: 4w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Python question bank
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** questions linked to 08/07
+> **Prereqs:** [Python for engineers](../08-build-and-codebases/07-python-for-engineers.md) · **Home of:** Python interview question bank · **Used by:** [coding rounds](01-coding-rounds.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -36,22 +36,46 @@ last_verified: null   # for industry facts
 <!-- brief page: keep the 2-minute box plus short, complete basics. Drop sections that don't apply. -->
 
 ## Why it exists
-TODO
+Coding rounds are increasingly in Python, and ML compiler roles add questions on NumPy/PyTorch semantics and Python tooling (MLIR Python bindings, IRON, Triton are all Python front ends). Fluent, idiomatic Python reads as competence.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+Answer with the data model in mind: everything is an object; names are references; mutability decides whether a change is visible elsewhere.
 
 ## Core concepts
-TODO
+**Language**
+- Mutable vs immutable; default-argument trap (`def f(x=[])` shares one list); `is` vs `==`.
+- Iterators and generators (`yield`, `yield from`, generator expressions); `itertools` (`chain`, `groupby`, `islice`, `product`).
+- Decorators (with `functools.wraps`; decorator with arguments = function returning a decorator); `functools.lru_cache`, `cache`.
+- Context managers (`__enter__/__exit__`, `contextlib.contextmanager`).
+- Closures and late binding (`[lambda: i for i in range(3)]` all return 2; fix with `lambda i=i: i`).
+- Data model: `__repr__`, `__eq__`/`__hash__`, `__len__`, `__iter__`, `__getitem__`; `dataclasses`, `typing`.
+- GIL: one thread runs Python bytecode at a time; threads help I/O, processes or native code (NumPy, PyTorch release the GIL) help CPU work. Free-threaded builds (PEP 703) exist from 3.13.
+
+**Complexity of built-ins**: list append/pop() O(1), insert(0)/pop(0) O(n), `x in list` O(n); dict/set O(1) average; `deque` O(1) both ends; `heapq` push/pop O(log n); `bisect` O(log n) search (insert O(n)); `sorted` O(n log n), stable.
+
+**NumPy / PyTorch**
+- Broadcasting rules (align trailing dims; size 1 stretches).
+- Views vs copies: slicing gives views; fancy indexing copies; `reshape` may copy, `view` never does (errors if impossible); `.contiguous()`.
+- dtypes and promotion; device placement; `torch.no_grad()`, `requires_grad`, `.detach()`.
+- Vectorise loops: replace per-element Python with array ops.
+- Custom op: `torch.autograd.Function` (forward/backward) or `torch.library.custom_op` with a fake/meta kernel for torch.compile.
+
+**Live-coding favourites**: LRU cache (`OrderedDict.move_to_end` or dict + doubly linked list), decorator with retry/timing, generator pipeline over a large file, top-k with `heapq`, interval merge, tokenize/parse small expressions, matrix multiply in NumPy vs loops.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+mlir-aie's IRON API, MLIR Python bindings and Triton kernels are all Python; questions like "how would you write a decorator that registers a kernel and caches its compiled binary by shape?" connect Python fluency directly to compiler tooling.
 
 ## Across the industry
-TODO (one comparison table)
+| Role | Python emphasis |
+|---|---|
+| ML compiler / framework | PyTorch internals, torch.compile, custom ops, bindings |
+| Kernel engineer | Triton, NumPy references, benchmarking scripts |
+| Generalist SWE | idioms, data structures, complexity |
 
 ## Gotchas
-TODO
+- Mutating a list while iterating over it.
+- Catching bare `except:` hides KeyboardInterrupt and bugs.
+- Integer division `//` floors toward −∞ (−7 // 2 = −4), unlike C++.
 
 ## Recall
 - Q:: Complexity of list.insert(0, x)? ;; A:: O(n).
@@ -61,7 +85,11 @@ TODO
 - Q:: What does yield do? ;; A:: Makes a function a generator that produces values lazily.
 
 ## You can now…
-- [ ] TODO
+- [ ] Write decorators, generators and context managers from memory
+- [ ] State the complexity of Python built-ins
+- [ ] Explain broadcasting and views vs copies in NumPy/PyTorch
 
 ## References
-TODO
+- Python documentation: Data model, functools, itertools, collections
+- Luciano Ramalho, *Fluent Python* (2nd ed.)
+- NumPy documentation: broadcasting; PyTorch documentation: custom operators
