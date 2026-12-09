@@ -3,7 +3,7 @@ title: "Design rounds with rubrics"
 tier: core
 crash: 72h
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Design rounds with rubrics
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** 8–10 prompts: NPU compiler, fusion pass, map a transformer, serve a 70B model, runtime allocator, read a slow trace; what a strong answer covers
+> **Prereqs:** most of Part C · **Home of:** domain design rounds with rubrics · **Used by:** crash paths, weekly mocks
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -34,22 +34,73 @@ last_verified: null   # for industry facts
 ---
 
 ## Why it exists
-TODO
+
+Senior and staff roles are levelled largely on design rounds: open-ended problems where the interviewer watches how you frame requirements, use numbers, choose architectures and handle trade-offs. For ML compiler, kernel and infra roles, the prompts are domain-specific. A repeatable structure and practised prompts with rubrics make these rounds predictable.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+
+Consulting for a client. Understand what they actually need, size the problem with numbers, propose a design, go deep where it's hardest, be honest about trade-offs, and leave them with a plan to build and validate it.
+
+```
+ 1. requirements & constraints (workloads, hardware, latency/throughput, scale)
+ 2. numbers (napkin math: FLOPs, bytes, memory, bandwidth)
+ 3. high-level design (components and data flow)
+ 4. deep dive (the hardest part)
+ 5. trade-offs & alternatives
+ 6. validation & testing, observability
+ 7. evolution (next hardware, new models, scaling)
+```
+
+**Where the analogy breaks:** the interviewer will push in a direction they care about; follow them while keeping the structure.
 
 ## Core concepts
-TODO
+
+### The prompts and what a strong answer covers
+
+1. **Design a compiler for a new NPU.** Frontends (ONNX/torch → MLIR), graph optimisations, tiling and mapping to the memory hierarchy, data-movement scheduling, kernel strategy (library vs codegen), runtime interface, testing tiers, performance tracking. Strong answers ask about the hardware first.
+2. **Design a fusion pass.** Legality (dependences, shapes, reductions), profitability (bytes saved vs recomputation and register/scratchpad pressure), IR level, interaction with tiling, tests.
+3. **Map a transformer layer onto an accelerator.** Per-op mapping (matmuls on matrix units, softmax/norm on vector units), tiling to memory, fused attention, quantisation, data movement and overlap, bottleneck analysis with numbers.
+4. **Serve a 70B model on N GPUs.** Memory (140 GB BF16), parallelism (TP within a node), KV cache sizing, continuous batching, paged KV, quantisation options, latency metrics, failure handling.
+5. **Design a device memory allocator for a runtime.** Alignment, pinned/device-visible memory, pooling, fragmentation, lifetime-based reuse, multi-stream safety, debugging hooks.
+6. **Explain a slow trace.** Read the timeline: gaps (launch overhead, host sync), serialised copies, low-occupancy kernels; propose fixes and how to measure them.
+7. **Design an autotuning system.** Search space, cost model vs measurement, caching, fallbacks, CI integration.
+8. **Design an on-device LLM runtime for a laptop NPU.** Bandwidth-bound decode, int4 weights, NPU/GPU/CPU split, memory limits, power.
+
+### Rubric (what interviewers look for)
+- **Framing:** asks clarifying questions, states assumptions.
+- **Quantitative:** uses numbers to justify decisions.
+- **Architecture:** clear components and data flow.
+- **Depth:** real detail in at least one hard area.
+- **Trade-offs:** alternatives with reasons to reject them.
+- **Operational:** testing, monitoring, failure modes, rollout.
+- **Communication:** drives the discussion, summarises.
+
+### Running example: opening of prompt 4
+"140 GB of BF16 weights need at least two 80 GB GPUs; with KV cache headroom I'd use tensor parallelism across 4 or 8 GPUs in one NVLink domain. Llama-3-70B's KV cache is ≈320 KB per token, so 32 users × 8k context ≈ 86 GB: KV memory, not weights, sets concurrency…" ([napkin math](../00-crash/napkin-math.md)).
+
+### 🔬 P2: Staff-level signals
+Org and roadmap thinking (what to build first, how teams split the work), build vs buy, migration plans, and how the design handles the next two hardware generations.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+
+Prompts:
+- Prepare prompt 1 using public knowledge of the XDNA/mlir-aie stack as your reference design, without internal details.
+- Record yourself answering prompt 3 in 30 minutes and score it with the rubric.
 
 ## Across the industry
-TODO (one comparison table)
+
+| Company | Typical design focus |
+|---|---|
+| NVIDIA / AMD / chip startups | compiler or kernel architecture for their hardware |
+| Google | XLA/TPU compilation, sharding |
+| Meta | PyTorch compiler, inference serving |
+| Frontier labs | distributed training/serving systems, performance |
 
 ## Gotchas
-TODO
+
+- **Jumping to a solution** without requirements or numbers.
+- **Staying shallow everywhere** instead of deep somewhere.
+- **Ignoring testing and failure modes.**
 
 ## Recall
 - Q:: Seven steps of a design answer? ;; A:: Requirements, numbers, high-level design, deep dive, trade-offs, validation/testing, evolution.
@@ -59,7 +110,12 @@ TODO
 - Q:: How do you end a design round? ;; A:: Summarise the design, the main risks and what you'd build or measure first.
 
 ## You can now…
-- [ ] TODO
+- [ ] Run a design round with the seven-step structure.
+- [ ] Answer the eight practice prompts with numbers and trade-offs.
+- [ ] Score yourself with the rubric.
+- [ ] Show depth in at least one hard area per prompt.
 
 ## References
-TODO
+- M. Kleppmann, *Designing Data-Intensive Applications* (for general system-design habits).
+- Chip Huyen, *Designing Machine Learning Systems*.
+- Papers referenced in sections 10–15 (serving, compilers, attention) for domain depth.

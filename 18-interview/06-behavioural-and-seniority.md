@@ -3,7 +3,7 @@ title: "Behavioural and seniority signals"
 tier: core
 crash: 72h
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Behavioural and seniority signals
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** STAR, ownership, ambiguity, influence, mentoring; how to sound senior (stories live in the private repo)
+> **Prereqs:** none · **Home of:** behavioural answers and seniority signals · **Used by:** crash paths; full stories live in the private repo
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -34,22 +34,72 @@ last_verified: null   # for industry facts
 ---
 
 ## Why it exists
-TODO
+
+Behavioural rounds decide level as much as technical ones: interviewers look for ownership, judgement, influence and growth. Engineers often under-prepare them and tell vague stories. A small set of well-structured, rehearsed stories with numbers covers most questions and shows senior-level scope, which matters especially when your title came through a vendor or contract arrangement.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+
+A short, well-edited documentary about a real project: a clear setting, your role, the key decisions and why, measurable results, and what you learned. Interviewers should be able to repeat your story to the hiring committee.
+
+```
+ STAR(+L)
+   Situation  1–2 sentences: context, scale, why it mattered
+   Task       what you owned
+   Action     60% of the time: decisions, alternatives, how you worked with others
+   Result     numbers: speed-up, latency, adoption, time saved
+   Learning   what you'd do differently, what changed afterwards
+```
+
+**Where the analogy breaks:** interviewers interrupt with follow-ups, so stories must hold up under questioning, not just be told.
 
 ## Core concepts
-TODO
+
+### 1. The story set
+Prepare 5–6 stories that together cover: hardest technical problem, a failure, a conflict or disagreement, leading without authority, ambiguity (unclear requirements), learning something fast, mentoring or helping others, and a decision you drove. Two of them should be **flagship** stories that survive a 45–60 minute deep dive.
+
+### 2. Senior signals
+- **Ownership:** you drove something end to end, including the unglamorous parts.
+- **Judgement:** you chose between options with reasons and data.
+- **Influence:** you changed what other people or teams did.
+- **Multiplying others:** mentoring, tools, docs, process improvements.
+- **Impact with numbers.**
+
+### 3. Delivery
+"I" for your actions, "we" for the team's; about two minutes per story; specific details (names of components, numbers); honest about failures with what you changed afterwards.
+
+### 4. Standard questions
+"Tell me about yourself" (60–90 seconds: current scope, strongest achievement, why this role); "why are you leaving?" (positive, forward-looking); "why us?" (specific to their product and stack); "what are you looking for?".
+
+### 5. Contractor and vendor context
+Describe scope and impact plainly ("I owned X for AMD's XDNA compiler team as a contract engineer"), focus on decisions and results, and avoid confidential details: use public descriptions of the product and generic descriptions of internal systems.
+
+### Running example (structure only; real details stay in the private repo)
+Situation: a key model ran far below target on the NPU. Task: I owned finding and fixing the bottleneck. Action: profiled with traces, found data movement starving the compute tiles, redesigned the tiling and buffering, coordinated with the runtime team for a transfer change. Result: an N× speed-up and the approach reused for other models. Learning: built a profiling checklist that the team adopted.
+
+### 🔬 P2: Staff-level stories
+Setting technical direction across teams, influencing roadmaps, handling disagreement with senior stakeholders, and trading off short-term delivery against long-term architecture.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+
+Prompts:
+- Draft your flagship stories in the private repo, then write public-safe one-line summaries here.
+- Record a 90-second "tell me about yourself" and check it covers scope, impact and direction.
 
 ## Across the industry
-TODO (one comparison table)
+
+| Company | Behavioural framework |
+|---|---|
+| Amazon | Leadership Principles (explicitly scored) |
+| Google | "Googleyness" and leadership |
+| Meta | signal areas (conflict, ambiguity, growth) |
+| Startups | ownership, speed, breadth |
 
 ## Gotchas
-TODO
+
+- **"We" stories** where your contribution is unclear.
+- **No numbers.**
+- **Blaming others** in conflict or failure stories.
+- **Sharing confidential details.**
 
 ## Recall
 - Q:: What does STAR stand for? ;; A:: Situation, Task, Action, Result.
@@ -59,7 +109,12 @@ TODO
 - Q:: Why prepare stories that cover several questions? ;; A:: So 5–6 well-practised stories can answer most behavioural prompts without improvising.
 
 ## You can now…
-- [ ] TODO
+- [ ] Structure stories with STAR(+L) and keep them to about two minutes.
+- [ ] Prepare a story set that covers the common questions.
+- [ ] Show senior signals (ownership, judgement, influence, multiplying others).
+- [ ] Talk about contractor/vendor work clearly and safely.
 
 ## References
-TODO
+- Tech Interview Handbook: behavioural interview guide.
+- Amazon Leadership Principles (amazon.jobs).
+- W. Larson, *Staff Engineer: Leadership beyond the management track*.

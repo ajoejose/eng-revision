@@ -3,7 +3,7 @@ title: "Contributing upstream"
 tier: core
 crash: 4w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Contributing upstream
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** finding a first issue, small PRs, LLVM review etiquette, lit test first, clang-format, how long reviews take
+> **Prereqs:** [git](05-git.md), [navigating large codebases](04-navigating-large-codebases.md), [building LLVM and MLIR](03-building-llvm-and-mlir.md) · **Home of:** the upstream contribution workflow · **Used by:** portfolio plan, [code review](../16-production-engineering/04-code-review.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -34,22 +34,68 @@ last_verified: null   # for industry facts
 ---
 
 ## Why it exists
-TODO
+
+Merged upstream contributions (LLVM, MLIR, mlir-aie, IREE, Triton) are the most credible public evidence that you can work at a senior level in real codebases, especially when your day job is under NDA. They also teach how large compiler projects review and test changes.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+
+Joining a well-run workshop as a visitor: read the house rules, start with a small useful job, do it exactly the way the regulars do, and listen to their feedback. Trust is earned by small, clean contributions before bigger ones.
+
+```
+ find issue → reproduce → write failing test → fix → format → local tests
+   → open PR (clear description) → address review → merge → follow up on CI
+```
+
+**Where the analogy breaks:** reviews are asynchronous and can take weeks; persistence and politeness matter as much as code.
 
 ## Core concepts
-TODO
+
+### 1. Choosing a first contribution
+"good first issue" labels, missing tests, documentation gaps, small bugs you hit yourself, crash reproducers from issue trackers. Prefer areas you understand (MLIR dialects, AIE examples).
+
+### 2. Project rules
+Read CONTRIBUTING and coding standards; LLVM uses GitHub PRs, clang-format, specific commit-message style, and requires tests for functional changes. Some projects need a CLA or DCO sign-off.
+
+### 3. Test first
+Write a lit/FileCheck test that fails before your fix and passes after; it documents the bug and prevents regressions.
+
+### 4. A good PR
+Small and focused; description says what, why and how it was tested; no unrelated formatting changes; links the issue. Ask code owners or recent authors of the file for review.
+
+### 5. Review etiquette
+Respond to every comment (change or explain), push follow-up commits as requested, ping politely after about a week, and don't take feedback personally.
+
+### 6. Bigger changes
+Discuss first: issue or RFC on the project forum (LLVM Discourse) before significant new features, dialects or API changes.
+
+### 7. Check your employment agreement
+Confirm the IP and side-project clauses allow contributions, and get written approval where needed, before contributing to projects related to your employer's work.
+
+### Running example
+A first MLIR contribution: you notice a canonicalisation missing for a trivial `arith` pattern. Add a failing test in the dialect's canonicalize test file, add the pattern, run `ninja check-mlir`, `git clang-format`, open a PR describing the case, and tag reviewers from `git log` of that file.
+
+### 🔬 P2: Becoming a regular contributor
+Commit access, code ownership, reviewing others' PRs, writing RFCs, and presenting at LLVM developer meetings.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+
+Prompts:
+- Which public repositories near your work (mlir-aie, llvm-aie, IREE) have issues you could fix without touching confidential material?
+- What approval do you need before contributing, and from whom?
 
 ## Across the industry
-TODO (one comparison table)
+
+| Project | Contribution path |
+|---|---|
+| LLVM / MLIR | GitHub PRs, Discourse RFCs |
+| mlir-aie, mlir-air | GitHub PRs |
+| IREE, Triton, PyTorch | GitHub PRs (CLA for some) |
 
 ## Gotchas
-TODO
+
+- **Large first PRs** that sit unreviewed.
+- **No test** with a functional change.
+- **Contributing without checking your contract.**
 
 ## Recall
 - Q:: Where do LLVM RFCs go? ;; A:: discourse.llvm.org.
@@ -59,7 +105,12 @@ TODO
 - Q:: Why one change per PR? ;; A:: Easier review, bisecting and reverting.
 
 ## You can now…
-- [ ] TODO
+- [ ] Choose a suitable first contribution.
+- [ ] Prepare a PR the way LLVM/MLIR expects (test first, formatted, focused).
+- [ ] Handle review feedback and stalled reviews.
+- [ ] Know when an RFC is needed.
 
 ## References
-TODO
+- LLVM Developer Policy and Contributing guide (llvm.org/docs).
+- MLIR contribution guidelines.
+- LLVM Discourse (discourse.llvm.org).

@@ -176,6 +176,8 @@ Review time per page: core ≈ 45 min, brief ≈ 15 min, ⚡ box alone ≈ 5 min
 - [ ] Start applying (week 3).
 
 ### Weeks 4–18 — Pass 2, depth in interview-value order (≈ 5–6 pages reviewed per week)
+
+- [x] **Drafted:** all 81 core pages written in full (Dec 2026). What's left in Pass 2 is my review and rewrite of each page in my own voice, verifying every *(verify)* item, plus full depth for brief pages where useful.
 Build order differs from reading order on purpose: the most valuable sections first.
 
 | Weeks | Sections |

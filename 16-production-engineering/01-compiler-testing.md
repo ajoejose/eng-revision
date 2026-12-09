@@ -3,7 +3,7 @@ title: "Testing compilers"
 tier: core
 crash: 4w
 roles: [compiler]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Testing compilers
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** lit and FileCheck, differential testing, fuzzing, llvm-reduce, mlir-reduce, creduce
+> **Prereqs:** [LLVM in practice](../13-compilers/14-llvm-in-practice.md), [compiler debugging](../09-debugging-profiling/07-compiler-debugging.md) · **Home of:** compiler testing · **Used by:** [miscompile runbook](06-runbook-miscompile.md), [contributing upstream](../08-build-and-codebases/06-contributing-upstream.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -34,22 +34,73 @@ last_verified: null   # for industry facts
 ---
 
 ## Why it exists
-TODO
+
+Compilers transform programs in ways that are easy to get subtly wrong, and a miscompile can silently corrupt results for every user. Production compiler teams rely on layered testing: precise unit tests of IR transformations, end-to-end correctness tests, randomised testing, and fast reduction of failures. Interviewers for compiler roles ask how you'd test a new pass.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+
+Quality control at several distances: inspecting each part under a magnifier (lit tests on one pass), test-driving the finished car (end-to-end runs against references), and crash-testing random cars off the line (fuzzing and differential testing).
+
+```mlir
+// RUN: mlir-opt %s --canonicalize | FileCheck %s
+// CHECK-LABEL: func @add_zero
+// CHECK-NOT:     arith.addi
+// CHECK:         return %arg0
+func.func @add_zero(%arg0: i32) -> i32 {
+  %c0 = arith.constant 0 : i32
+  %0 = arith.addi %arg0, %c0 : i32
+  return %0 : i32
+}
+```
+
+**Where the analogy breaks:** compiler inputs are programs, so the space of "cars" is infinite; random generation and reduction are essential to explore it.
 
 ## Core concepts
-TODO
+
+### 1. lit and FileCheck
+Each test file contains RUN lines (commands with `%s` for the file) and CHECK lines matched in order against output: `CHECK`, `CHECK-NEXT`, `CHECK-NOT`, `CHECK-LABEL`, `CHECK-DAG`, variables (`[[X:%.*]]`). Tests are small, fast and precise; every functional change needs one.
+
+### 2. End-to-end and numerical tests
+Compile and run models or kernels, compare against a reference with tolerances ([numerical validation](02-numerical-validation.md)), across shapes, dtypes and targets.
+
+### 3. Differential testing
+Compare outputs of two implementations (two compilers, two optimisation levels, compiled vs interpreted, CPU vs accelerator) on the same inputs; disagreements point to bugs.
+
+### 4. Fuzzing
+Random program generators (Csmith, YARPGen for C/C++; IR fuzzers for LLVM/MLIR) and coverage-guided fuzzing (libFuzzer) of parsers and passes find crashes and miscompiles humans don't think of.
+
+### 5. Reduction and bisection
+llvm-reduce, mlir-reduce, creduce shrink failures; git bisect and opt-bisect localise them ([compiler debugging](../09-debugging-profiling/07-compiler-debugging.md)).
+
+### 6. Continuous integration
+Run unit tests on every change, larger suites nightly, performance benchmarks with thresholds ([performance regression](03-performance-regression.md)), and sanitizer builds of the compiler.
+
+### Running example
+Testing a new tile-and-fuse pattern for matmul + ReLU: lit tests checking the produced loop structure and slice offsets for divisible and non-divisible sizes; an end-to-end test comparing results with NumPy for sizes 1, 197, 1024; a differential test comparing the fused vs unfused pipeline outputs; a fuzz harness generating random shapes.
+
+### 🔬 P2: Advanced verification
+Translation validation (Alive2 for LLVM peephole rewrites), property-based testing of rewrite patterns, formal semantics for dialects, and metamorphic testing.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+
+Prompts:
+- How would you test an AIE lowering end to end, from MLIR to hardware results, in CI without hardware for every run (simulation tiers)?
+- What lit tests would you write for a new ObjectFIFO lowering feature?
 
 ## Across the industry
-TODO (one comparison table)
+
+| Project | Main test tools |
+|---|---|
+| LLVM / MLIR | lit + FileCheck, unit tests, fuzzers, buildbots |
+| IREE | lit, e2e test suites per target |
+| Triton | Python tests vs PyTorch references |
+| PyTorch Inductor | OpInfo-based tests, accuracy and benchmark suites |
 
 ## Gotchas
-TODO
+
+- **CHECK lines that match too much** (pass for the wrong reasons) or too little (brittle).
+- **Only testing divisible sizes.**
+- **No regression test** after fixing a bug.
 
 ## Recall
 - Q:: What does CHECK-NOT do? ;; A:: Fails if the pattern appears between surrounding matches.
@@ -59,7 +110,12 @@ TODO
 - Q:: Run lit tests in LLVM? ;; A:: llvm-lit path/to/tests (or ninja check-…).
 
 ## You can now…
-- [ ] TODO
+- [ ] Write lit/FileCheck tests with the main directives.
+- [ ] Design end-to-end and differential tests for a compiler feature.
+- [ ] Explain fuzzing and reduction for compilers.
+- [ ] Plan CI tiers for a compiler project.
 
 ## References
-TODO
+- LLVM Testing Infrastructure Guide; FileCheck documentation.
+- X. Yang et al., *Finding and Understanding Bugs in C Compilers* (Csmith), PLDI 2011.
+- N. Lopes et al., *Alive2*, PLDI 2021.

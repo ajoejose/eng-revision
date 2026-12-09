@@ -3,7 +3,7 @@ title: "Systems coding bank"
 tier: core
 crash: 1w
 roles: [all]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Systems coding bank
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** toy DCE, list scheduler, linear-scan allocator, pool allocator, LRU, thread-safe queue
+> **Prereqs:** [systems data structures](../07-dsa/14-system-data-structures.md), [compiler graph algorithms](../13-compilers/06-graph-algorithms-for-compilers.md), [CUDA patterns](../12-parallel-programming/04-cuda-patterns.md) · **Home of:** systems and domain coding practice · **Used by:** weekly drills
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -34,22 +34,70 @@ last_verified: null   # for industry facts
 ---
 
 ## Why it exists
-TODO
+
+Infra, compiler and kernel teams often test practical coding: build a small component that would exist in their codebase. These problems reward clean design, correct edge cases and an awareness of performance, more than tricky algorithms. A bank of practised problems lets you answer them calmly.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+
+A practical driving test rather than a written exam: you're asked to park, merge and reverse, the manoeuvres used every day, and judged on control and safety, not speed alone.
+
+```
+ for each problem: interface → invariants → simple correct version → tests → optimise
+ e.g. pool allocator: alloc()/free(p); invariant: free list holds exactly the free blocks
+```
+
+**Where the analogy breaks:** interviewers often extend the problem mid-way (make it thread-safe, add stats), so design for change.
 
 ## Core concepts
-TODO
+
+### Compiler-flavoured problems
+1. **Constant folding** on a toy SSA IR (map value → constant; fold ops with constant operands; iterate to fixpoint).
+2. **Dead code elimination** (mark side-effecting instructions live; worklist through operands; delete unmarked).
+3. **List scheduler** for a DAG with latencies and unit limits (ready list by critical path).
+4. **Linear-scan register allocation** (sort intervals; active list; expire; spill furthest end).
+5. **Liveness analysis** on a small CFG (backward dataflow to fixpoint).
+6. **Topological order of ops with cycle detection.**
+
+### Runtime-flavoured problems
+7. **Fixed-size pool allocator** (free list) and **arena allocator** (bump pointer).
+8. **LRU cache** with O(1) get/put.
+9. **Thread-safe bounded queue** (mutex + condition variables), then **SPSC lock-free ring**.
+10. **Rate limiter** (token bucket).
+11. **Interval allocator** for buffers (assign offsets to tensors with lifetimes, minimising peak memory).
+
+### Kernel-flavoured problems
+12. **Tiled matmul** in C++ (correct for any size), then discuss vectorisation.
+13. **Parallel reduction / softmax** in CUDA or Triton.
+14. **Transpose** with shared-memory tiles.
+
+### How to practise
+45-minute timer; write the interface first; state invariants; implement the simplest correct version; test edge cases; then optimise and discuss concurrency or performance extensions. Do one per week alongside DSA practice.
+
+### Running example: interval buffer allocator (memory planning)
+Input: tensors with sizes and [start, end) lifetimes. Sort by size descending (or by start), place each at the lowest offset that doesn't overlap any already-placed tensor whose lifetime overlaps; output offsets and peak memory. This is the core of ML compiler memory planning and a strong interview problem for compiler/runtime roles.
+
+### 🔬 P2: Harder extensions
+Make the allocator thread-safe, add fragmentation statistics, implement a slab allocator, or extend the scheduler to VLIW slot packing with modulo scheduling.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+
+Prompts:
+- Which of these problems come up in your work, and can you explain a real version of one without confidential details?
+- Implement the interval buffer allocator and test it on a small transformer block's tensor lifetimes.
 
 ## Across the industry
-TODO (one comparison table)
+
+| Role | Likely problems |
+|---|---|
+| Compiler engineer | IR passes, scheduling, register/buffer allocation |
+| Runtime / infra | allocators, queues, caches, rate limiters |
+| Kernel engineer | tiled matmul, reductions, softmax, transpose |
 
 ## Gotchas
-TODO
+
+- **Skipping invariants**, leading to subtle bugs.
+- **Premature lock-free designs** when a mutex is fine.
+- **Ignoring edge cases** (zero-size allocations, full queues, empty graphs).
 
 ## Recall
 - Q:: Key structure for list scheduling? ;; A:: A ready list prioritised by critical path.
@@ -59,7 +107,12 @@ TODO
 - Q:: Arena allocator property? ;; A:: Bump-pointer allocation with all memory freed at once.
 
 ## You can now…
-- [ ] TODO
+- [ ] Implement the compiler-flavoured problems (folding, DCE, scheduling, register allocation).
+- [ ] Implement the runtime-flavoured problems (pool, LRU, queues, buffer allocator).
+- [ ] Implement the kernel-flavoured problems (tiled matmul, reduction, transpose).
+- [ ] Present invariants and extensions clearly under time limits.
 
 ## References
-TODO
+- Cooper & Torczon, *Engineering a Compiler* (algorithms for passes and allocation).
+- A. Williams, *C++ Concurrency in Action* (queues).
+- TensorFlow Lite / XLA memory planning notes (greedy by size).

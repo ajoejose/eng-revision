@@ -48,19 +48,19 @@ Requires Python 3.10+ with PyYAML, CMake 3.20+ and a C++20 compiler.
 | [Embedded software](05-embedded-software/README.md) | 5 | 0 | 5 | 0 | 0 | — |
 | [C++](06-cpp/README.md) | 16 | 0 | 9 | 7 | 0 | — |
 | [Data structures and algorithms](07-dsa/README.md) | 15 | 0 | 9 | 6 | 0 | — |
-| [Build systems and large codebases](08-build-and-codebases/README.md) | 8 | 0 | 8 | 0 | 0 | — |
-| [Debugging and profiling](09-debugging-profiling/README.md) | 9 | 0 | 9 | 0 | 0 | — |
+| [Build systems and large codebases](08-build-and-codebases/README.md) | 8 | 0 | 5 | 3 | 0 | — |
+| [Debugging and profiling](09-debugging-profiling/README.md) | 9 | 0 | 5 | 4 | 0 | — |
 | [Deep learning fundamentals](10-dl-fundamentals/README.md) | 13 | 0 | 6 | 7 | 0 | — |
 | [Accelerators and NPUs](11-accelerators/README.md) | 8 | 0 | 3 | 5 | 0 | — |
 | [Parallel programming](12-parallel-programming/README.md) | 7 | 0 | 3 | 4 | 0 | — |
 | [Compilers](13-compilers/README.md) | 15 | 0 | 5 | 10 | 0 | — |
 | [MLIR and ML compilers](14-mlir-ml-compilers/README.md) | 15 | 0 | 7 | 8 | 0 | — |
 | [Kernels and HPC](15-kernels-hpc/README.md) | 12 | 0 | 4 | 8 | 0 | — |
-| [Production engineering](16-production-engineering/README.md) | 8 | 0 | 8 | 0 | 0 | — |
+| [Production engineering](16-production-engineering/README.md) | 8 | 0 | 6 | 2 | 0 | — |
 | [Industry landscape](17-industry-landscape/README.md) | 3 | 0 | 3 | 0 | 0 | — |
-| [Interview preparation](18-interview/README.md) | 8 | 0 | 8 | 0 | 0 | — |
+| [Interview preparation](18-interview/README.md) | 8 | 0 | 4 | 4 | 0 | — |
 | [Effective prompting](19-effective-prompting/README.md) | 1 | 0 | 1 | 0 | 0 | — |
-| **Total** | **189** | **0** | **121** | **68** | **0** | |
+| **Total** | **189** | **0** | **108** | **81** | **0** | |
 
 **Weakest pages (quiz these next):**
 - none tested yet
