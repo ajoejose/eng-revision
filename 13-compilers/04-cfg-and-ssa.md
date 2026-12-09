@@ -3,7 +3,7 @@ title: "Control flow graphs and SSA"
 tier: core
 crash: 72h
 roles: [compiler]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Control flow graphs and SSA
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** basic blocks, CFG, SSA construction with dominance frontiers, phi nodes, out-of-SSA
+> **Prereqs:** [pipeline and LLVM IR](01-pipeline-and-llvm-ir.md), [graphs](../07-dsa/10-graphs.md) · **Home of:** CFG, dominance, SSA · **Used by:** [dataflow analysis](05-dataflow-analysis.md), [register allocation](13-register-allocation.md), [MLIR core](../14-mlir-ml-compilers/01-mlir-core.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -34,22 +34,68 @@ last_verified: null   # for industry facts
 ---
 
 ## Why it exists
-TODO
+
+Optimisations need to know, for each use of a variable, which definitions could reach it. With variables assigned many times across branches, that's expensive to compute and track. Static single assignment (SSA) form gives every value exactly one definition and makes merges explicit, so def-use information is free and many optimisations become simple. Nearly every modern compiler IR (LLVM, MLIR, GCC's GIMPLE, JIT compilers) is in SSA form.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+
+Version-controlled variables. Instead of overwriting `x`, each assignment creates `x1`, `x2`, … At a point where two histories merge (after an if/else), a φ ("phi") picks the right version depending on which branch you came from.
+
+```
+      entry: x1 = 1
+          │
+      if (c)
+       /       x2 = 2    x3 = 3
+       \     /
+   merge: x4 = φ(x2, x3)     ← phi at the merge (a dominance-frontier block)
+          use(x4)
+```
+
+**Where the analogy breaks:** φ nodes aren't real instructions; to generate code, they're replaced by copies on the incoming edges.
 
 ## Core concepts
-TODO
+
+### 1. Basic blocks and the CFG
+A basic block is a maximal straight-line sequence with one entry and one exit. The control-flow graph links blocks by possible jumps. Loops appear as cycles; their headers are found via back edges.
+
+### 2. Dominance
+A **dominates** B if every path from entry to B passes through A. The **immediate dominator** of B is the closest strict dominator; these form the **dominator tree**. The **dominance frontier** of A is the set of blocks where A's dominance ends: blocks with a predecessor A dominates, which A itself doesn't strictly dominate.
+
+### 3. SSA construction (Cytron et al.)
+1. For each variable, place φ nodes at the **iterated dominance frontier** of its definition blocks (minimal SSA).
+2. **Rename** by walking the dominator tree with a stack of current versions per variable.
+**Pruned SSA** uses liveness to skip φs for dead variables. LLVM's mem2reg does this for promotable stack slots.
+
+### 4. Why SSA helps
+Each use has one reaching definition, so constant propagation (sparse conditional constant propagation), dead code elimination, GVN and many loop analyses become linear-ish walks over def-use chains. Register allocation on SSA has nice properties (chordal interference graphs).
+
+### 5. Leaving SSA
+Replace each φ with copies at the end of predecessor blocks. Pitfalls: the **lost-copy** problem (needs splitting critical edges) and the **swap** problem (parallel copies). Register allocation's coalescing removes most copies.
+
+### Running example
+In the GEMM inner loop, the accumulator becomes `acc = φ(0, acc.next)` at the loop header and the induction variable `k = φ(0, k.next)`. Every optimisation that reasons about the loop (vectorisation, unrolling, LICM) starts from these φs.
+
+### 🔬 P2: Variants and algorithms
+Lengauer–Tarjan vs Cooper–Harvey–Kennedy dominators, SSA on memory (MemorySSA), gated SSA and SSI, and MLIR's block arguments as an equivalent to φ nodes.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+
+Prompts:
+- In MLIR, `scf.for` iter_args and block arguments replace φ nodes. Rewrite the GEMM accumulator example in that form.
+- Why do VLIW schedulers care about SSA-based dependence information?
 
 ## Across the industry
-TODO (one comparison table)
+
+| | LLVM | GCC | MLIR | JITs (V8, HotSpot) |
+|---|---|---|---|---|
+| SSA form | yes, φ instructions | GIMPLE SSA | block arguments | sea-of-nodes / SSA graphs |
+| Memory SSA | MemorySSA analysis | virtual operands | — | memory effects in graph |
 
 ## Gotchas
-TODO
+
+- **Placing φs everywhere** (maximal SSA) bloats IR; use dominance frontiers.
+- **Forgetting critical-edge splitting** when leaving SSA.
+- **Assuming SSA covers memory:** loads and stores still need alias analysis.
 
 ## Recall
 - Q:: Define a basic block. ;; A:: A maximal straight-line sequence of instructions with one entry at the top and one exit at the bottom.
@@ -60,7 +106,12 @@ TODO
 - Q:: Which classic algorithm builds the dominator tree fast in practice? ;; A:: Cooper–Harvey–Kennedy's iterative algorithm, or Lengauer–Tarjan for near-linear time.
 
 ## You can now…
-- [ ] TODO
+- [ ] Build a CFG and dominator tree for a small function.
+- [ ] Compute dominance frontiers and place φ nodes.
+- [ ] Explain why SSA makes optimisations simpler.
+- [ ] Explain how to leave SSA and the lost-copy problem.
 
 ## References
-TODO
+- R. Cytron et al., *Efficiently Computing Static Single Assignment Form and the Control Dependence Graph*, TOPLAS 1991.
+- K. Cooper, T. Harvey, K. Kennedy, *A Simple, Fast Dominance Algorithm*, 2001.
+- *SSA-based Compiler Design* (Rastello & Bouchez Tichadou, eds.), Springer 2022.

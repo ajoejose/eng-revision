@@ -3,7 +3,7 @@ title: "Dataflow analysis"
 tier: core
 crash: 1w
 roles: [compiler]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Dataflow analysis
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** lattices, fixpoints, liveness, reaching definitions, MLIR's dataflow framework
+> **Prereqs:** [CFG and SSA](04-cfg-and-ssa.md) · **Home of:** dataflow analysis frameworks · **Used by:** [scalar optimisations](07-scalar-optimizations.md), [register allocation](13-register-allocation.md), [memory planning](../14-mlir-ml-compilers/08-graph-level-optimizations.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -37,22 +37,71 @@ last_verified: null   # for industry facts
 ---
 
 ## Why it exists
-TODO
+
+Many optimisations need facts that hold at every program point: which variables are live, which definitions reach here, which values are constant. Dataflow analysis computes these facts systematically for any control flow, including loops, with a guarantee that it terminates and is safe (conservative). It's the theory behind liveness (for register allocation and buffer reuse), constant propagation and many verifier-style checks.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+
+Rumours spreading through a building's corridors. Each room (block) changes the rumour according to its own rules (transfer function); where corridors meet, rumours are combined (meet); you keep passing them around until nobody hears anything new (fixpoint).
+
+```
+ Liveness (backward):
+   out[B] = ∪ in[S] for successors S
+   in[B]  = use[B] ∪ (out[B] − def[B])
+ Iterate over blocks (worklist) until no set changes.
+```
+
+**Where the analogy breaks:** convergence is guaranteed mathematically only if transfer functions are monotone and the "rumour space" (lattice) has finite height.
 
 ## Core concepts
-TODO
+
+### 1. Framework ingredients
+- **Domain/lattice:** the set of possible facts with an order (e.g. sets of variables, or constants with ⊤/⊥).
+- **Direction:** forward (facts flow with control flow) or backward.
+- **Transfer function** per block (or instruction).
+- **Meet** (or join) at merge points: union for "may" analyses, intersection for "must" analyses.
+- **Initial values** at entry/exit and elsewhere.
+
+### 2. Classic analyses
+| Analysis | Direction | Meet | Used for |
+|---|---|---|---|
+| Liveness | backward | union | register allocation, DCE, buffer reuse |
+| Reaching definitions | forward | union | def-use chains (pre-SSA) |
+| Available expressions | forward | intersection | CSE |
+| Constant propagation | forward | lattice meet | folding |
+
+### 3. Solving: worklist algorithm
+Initialise, put all blocks on a worklist, pop a block, recompute its output, and if it changed, push its successors (forward) or predecessors (backward). Iterating in reverse post-order (forward) or post-order (backward) converges fastest.
+
+### 4. Correctness: monotone frameworks
+If transfer functions are monotone and the lattice has finite height, the iteration reaches the least (or greatest) fixpoint, which is a safe approximation of all paths (the meet-over-paths solution, exactly for distributive problems).
+
+### 5. Sparse analyses on SSA
+On SSA, facts attach to values, not program points, so analyses like sparse conditional constant propagation (SCCP) propagate along def-use edges and are much faster.
+
+### Running example
+Liveness in the GEMM micro-kernel: accumulators are live across the whole K loop; loaded A and B values are live only within an iteration. The register allocator uses exactly this to decide what fits in registers; ML memory planners use the same analysis over tensors.
+
+### 🔬 P2: Beyond intraprocedural analyses
+Interprocedural analyses (call graphs, summaries), abstract interpretation (intervals, polyhedra), MLIR's dataflow framework (sparse and dense analyses with lattices), and alias analyses as dataflow problems.
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+
+Prompts:
+- How is liveness of buffers used to decide reuse of tile-local memory or memory-tile space in an AIE design?
+- Which analysis would detect that a DMA writes a buffer still being read?
 
 ## Across the industry
-TODO (one comparison table)
+
+| | LLVM | MLIR | GCC | ML compilers |
+|---|---|---|---|---|
+| Framework | many hand-written analyses; MemorySSA | generic dataflow framework (sparse/dense) | dataflow framework (df) | liveness for memory planning |
 
 ## Gotchas
-TODO
+
+- **Wrong meet operator** (union vs intersection) gives unsafe results.
+- **Bad initial values** (e.g. ⊤ vs ⊥) give wrong or overly conservative answers.
+- **Non-monotone transfer functions** may never converge.
 
 ## Recall
 - Q:: Is liveness forward or backward? ;; A:: Backward.
@@ -62,7 +111,12 @@ TODO
 - Q:: Efficient way to iterate? ;; A:: A worklist of blocks whose inputs changed.
 
 ## You can now…
-- [ ] TODO
+- [ ] Define a dataflow problem by lattice, direction, transfer and meet.
+- [ ] Compute liveness by hand for a small CFG.
+- [ ] Explain the worklist algorithm and why it terminates.
+- [ ] Explain sparse analyses on SSA.
 
 ## References
-TODO
+- Aho, Lam, Sethi, Ullman, *Compilers: Principles, Techniques, and Tools* (2nd ed.), chapter 9.
+- Cooper & Torczon, *Engineering a Compiler*, chapter 9.
+- mlir.llvm.org: Data-flow Analysis documentation.

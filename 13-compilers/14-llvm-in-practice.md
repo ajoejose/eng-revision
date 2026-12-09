@@ -3,7 +3,7 @@ title: "LLVM in practice"
 tier: core
 crash: 4w
 roles: [compiler]
-status: p0            # stub → p0 → draft → reviewed
+status: draft         # stub → p0 → draft → reviewed
 recall_score: null    # % of Recall questions answered correctly last time (tools/quiz.py)
 last_tested: null
 last_verified: null   # for industry facts
@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # LLVM in practice
 
-> **Prereqs:** TODO · **Home of:** TODO · **Covers:** pass manager, opt and llc, TableGen, an out-of-tree pass, Peano/llvm-aie
+> **Prereqs:** [pipeline and LLVM IR](01-pipeline-and-llvm-ir.md), [building LLVM and MLIR](../08-build-and-codebases/03-building-llvm-and-mlir.md), [contributing upstream](../08-build-and-codebases/06-contributing-upstream.md) · **Home of:** working with LLVM's code base · **Used by:** [compiler testing](../16-production-engineering/01-compiler-testing.md), portfolio work
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -34,22 +34,93 @@ last_verified: null   # for industry facts
 ---
 
 ## Why it exists
-TODO
+
+Knowing compiler theory isn't enough: interviews and real work expect you to write a pass, read TableGen, write lit tests, and navigate LLVM's huge code base. Peano (llvm-aie), the open AIE back end, is an LLVM target, so this is also the bridge between your work and upstream LLVM.
 
 ## Mental model
-TODO (one analogy + one diagram + where the analogy breaks)
+
+A large workshop with a standard workbench. Every tool (pass) plugs into the same bench (pass manager), uses shared measuring instruments (analyses, cached and invalidated automatically), and is checked by the same quality inspectors (lit + FileCheck tests).
+
+```
+ opt -passes='function(my-pass)' in.ll -S -o out.ll
+      │                │
+      │                └── pass plugin registered by name
+      └── new pass manager: module → CGSCC → function → loop pass managers,
+          analysis managers cache DominatorTree, LoopInfo, AA, …
+```
+
+**Where the analogy breaks:** passes must declare which analyses they preserve; forgetting to invalidate gives stale analyses and subtle bugs.
 
 ## Core concepts
-TODO
+
+### 1. The new pass manager
+Passes are classes with a `run` method on a unit of IR (module, function, loop) taking an analysis manager; they return which analyses they preserve. Pipelines are described as text (`-passes='...'`).
+
+### 2. Writing an out-of-tree pass plugin
+```cpp
+#include "llvm/IR/PassManager.h"
+#include "llvm/Passes/PassBuilder.h"
+#include "llvm/Passes/PassPlugin.h"
+using namespace llvm;
+
+struct CountInsts : PassInfoMixin<CountInsts> {
+  PreservedAnalyses run(Function &F, FunctionAnalysisManager &) {
+    unsigned N = 0;
+    for (BasicBlock &BB : F) N += BB.size();
+    errs() << F.getName() << ": " << N << " instructions
+";
+    return PreservedAnalyses::all();
+  }
+};
+
+extern "C" LLVM_ATTRIBUTE_WEAK PassPluginLibraryInfo llvmGetPassPluginInfo() {
+  return {LLVM_PLUGIN_API_VERSION, "CountInsts", "0.1", [](PassBuilder &PB) {
+    PB.registerPipelineParsingCallback(
+        [](StringRef Name, FunctionPassManager &FPM,
+           ArrayRef<PassBuilder::PipelineElement>) {
+          if (Name != "count-insts") return false;
+          FPM.addPass(CountInsts());
+          return true;
+        });
+  }};
+}
+```
+Build as a shared library and run `opt -load-pass-plugin=./libCountInsts.so -passes=count-insts -disable-output in.ll`.
+
+### 3. TableGen
+Declarative `.td` files describe instructions, registers, calling conventions, scheduling models and selection patterns; `llvm-tblgen` generates C++ `.inc` files. Reading `.td` files is how you learn a target.
+
+### 4. Testing with lit and FileCheck
+Each test file has `RUN:` lines (commands) and `CHECK:` lines (expected output patterns). `llvm-lit` runs them; `update_test_checks.py` generates CHECK lines for IR tests.
+
+### 5. Targets and Peano
+A target implements instruction selection (SelectionDAG or GlobalISel), register info, scheduling models, frame lowering and assembly printing. Peano (llvm-aie) is such a target for AI Engine cores, maintained as an open-source fork.
+
+### Running example
+Write a pass that counts the FMAs in the lab GEMM's IR at `-O2`, compare the count before and after loop vectorisation (`-passes='loop-vectorize'`), and add a lit test checking the vectorised IR contains `<8 x float>` FMAs on an AVX2 target.
+
+### 🔬 P2: Contributing and deeper internals
+Debug counters and `-debug-only`, the opt-bisect mechanism, writing a GlobalISel legaliser, adding a scheduling model, and the upstream review process (GitHub PRs, area code owners).
 
 ## In my work
-TODO (public sources only. Prompts: why does XDNA do it this way? what breaks if…? why does NVIDIA differ?)
+
+Prompts:
+- Which parts of a VLIW target (scheduling model, packetizer, register classes) matter most for AIE code quality, and where would you look in Peano for them?
+- What small public contribution to Peano or mlir-aie could you make as a portfolio item?
 
 ## Across the industry
-TODO (one comparison table)
+
+| | LLVM | GCC | MLIR |
+|---|---|---|---|
+| Pass framework | new pass manager | pass manager (tree/RTL passes) | MLIR pass manager |
+| Declarative descriptions | TableGen | machine descriptions (.md) | ODS / TableGen |
+| Tests | lit + FileCheck | DejaGnu | lit + FileCheck |
 
 ## Gotchas
-TODO
+
+- **Forgetting to report modified IR** (returning `all()` after changes) leads to stale analyses.
+- **Plugin built against a different LLVM version** than `opt` fails to load or crashes.
+- **Over-specific CHECK lines** that break with unrelated changes; check what matters.
 
 ## Recall
 - Q:: Run specific passes with opt? ;; A:: opt -passes='instcombine,loop-unroll' in.ll.
@@ -59,7 +130,12 @@ TODO
 - Q:: Where are LLVM's target descriptions? ;; A:: TableGen .td files under lib/Target.
 
 ## You can now…
-- [ ] TODO
+- [ ] Write and run an out-of-tree LLVM pass plugin.
+- [ ] Explain the new pass manager and analysis invalidation.
+- [ ] Read a TableGen instruction definition.
+- [ ] Write a lit/FileCheck test.
 
 ## References
-TODO
+- LLVM docs: Writing an LLVM Pass (new pass manager), TableGen Overview, LLVM Testing Infrastructure Guide.
+- github.com/Xilinx/llvm-aie (Peano).
+- LLVM Developer Meeting tutorials on writing passes and back ends.
