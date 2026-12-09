@@ -45,7 +45,8 @@ Version-controlled variables. Instead of overwriting `x`, each assignment create
       entry: x1 = 1
           │
       if (c)
-       /       x2 = 2    x3 = 3
+       /     \
+  x2 = 2    x3 = 3
        \     /
    merge: x4 = φ(x2, x3)     ← phi at the merge (a dominance-frontier block)
           use(x4)
