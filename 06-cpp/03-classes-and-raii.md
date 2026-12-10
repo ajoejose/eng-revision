@@ -8,6 +8,7 @@ recall_score: null    # % of Recall questions answered correctly last time (tool
 last_tested: null
 last_verified: null   # for industry facts
 ---
+<!-- Generated from 03-classes-and-raii.cpp by tools/literate.py. Edit 06-cpp/03-classes-and-raii.cpp, not this file. -->
 
 # Classes and RAII
 
@@ -65,12 +66,15 @@ A class bundles data with the operations that keep it valid. `struct` and `class
 class Tile {
  public:
   explicit Tile(int rows, int cols)          // explicit: no implicit int→Tile
-      : rows_(rows), cols_(cols), data_(rows * cols) {
-    if (rows <= 0 || cols <= 0) throw std::invalid_argument("empty tile");
-  }
+      : rows_(rows), cols_(cols), data_(area(rows, cols)) {}
   Tile() : Tile(16, 16) {}                   // delegating constructor
   int size() const { return rows_ * cols_; }  // const: doesn't change the object
+  int version() const { return version_; }
  private:
+  static std::size_t area(int r, int c) {    // validate BEFORE data_ allocates:
+    if (r <= 0 || c <= 0) throw std::invalid_argument("empty tile");   // a negative size
+    return static_cast<std::size_t>(r) * static_cast<std::size_t>(c);  // would become huge
+  }
   int rows_, cols_;
   std::vector<float> data_;
   int version_ = 0;                          // default member initialiser
@@ -80,6 +84,7 @@ class Tile {
 - **Initialisation order is declaration order**, not the order in the member-initialiser list. Above, if `data_` were declared before `rows_`, it would be built from uninitialised values. Compile with `-Wall` (`-Wreorder`) and keep both orders the same.
 - Initialise in the list, not by assignment in the body: members are already default-constructed by the time the body runs, so assignment does the work twice and doesn't work at all for references, `const` members and types without a default constructor.
 - Mark single-argument constructors **`explicit`** unless implicit conversion is the point (`std::string` from `const char*`). Otherwise `void f(Tile); f(16);` compiles.
+- **Validate before members allocate.** Members are built before the constructor body runs, so a check in the body comes too late: `Tile(-1, 16)` would first try to allocate `-16` elements, converted to a huge `size_t`, and throw `length_error` instead of your `invalid_argument`. Validate in a helper called from the initialiser list, as `area()` does above.
 
 ### 2. RAII
 
@@ -87,7 +92,7 @@ class Tile {
 class DeviceBuffer {                       // RAII for an accelerator allocation
  public:
   DeviceBuffer() = default;
-  explicit DeviceBuffer(size_t bytes) : ptr_(dev_alloc(bytes)), size_(bytes) {}
+  explicit DeviceBuffer(std::size_t bytes) : ptr_(dev_alloc(bytes)), size_(bytes) {}
   ~DeviceBuffer() { reset(); }
 
   DeviceBuffer(const DeviceBuffer&) = delete;              // copying would double-free
@@ -105,11 +110,12 @@ class DeviceBuffer {                       // RAII for an accelerator allocation
   }
 
   void* get() const noexcept { return ptr_; }
+  std::size_t size() const noexcept { return size_; }
   explicit operator bool() const noexcept { return ptr_ != nullptr; }
  private:
   void reset() noexcept { if (ptr_) { dev_free(ptr_); ptr_ = nullptr; size_ = 0; } }
   void* ptr_ = nullptr;
-  size_t size_ = 0;
+  std::size_t size_ = 0;
 };
 ```
 
@@ -124,7 +130,7 @@ Composing RAII members gives exception safety for free:
 ```cpp
 struct GemmBuffers {
   DeviceBuffer a, b, c;
-  explicit GemmBuffers(size_t n) : a(n), b(n), c(n) {}  // if c's alloc throws, b and a are freed
+  explicit GemmBuffers(std::size_t n) : a(n), b(n), c(n) {}  // if c's alloc throws, b and a are freed
 };
 
 struct LeakyPair {                       // DON'T: two raw resources in one class
@@ -171,10 +177,15 @@ The row that bites people is **destructor**: adding `~T() {}` (say, for logging)
 ```cpp
 class Blob {
  public:
-  Blob(const Blob& o);                                 // deep copy
-  Blob& operator=(Blob o) noexcept { swap(o); return *this; }   // by value!
+  explicit Blob(std::size_t n) : data_(new int[n]{}), n_(n) {}
+  ~Blob() { delete[] data_; }
+  Blob(const Blob& o) : data_(new int[o.n_]), n_(o.n_) { std::copy(o.data_, o.data_ + n_, data_); }
+  Blob& operator=(Blob o) noexcept { swap(o); return *this; }  // copy made by the parameter
   void swap(Blob& o) noexcept { std::swap(data_, o.data_); std::swap(n_, o.n_); }
-  ...
+  int& operator[](std::size_t i) { return data_[i]; }
+  std::size_t size() const { return n_; }
+ private:
+  int* data_; std::size_t n_;
 };
 ```
 
@@ -194,8 +205,8 @@ C++20's **three-way comparison** generates all six comparisons from one declarat
 ```cpp
 struct TileId {
   int row, col;
-  auto operator<=>(const TileId&) const = default;   // memberwise, in declaration order
-};                                                    // ==, !=, <, <=, >, >= all work
+  auto operator<=>(const TileId&) const = default;  // also gives ==
+};
 ```
 
 `operator==` is generated alongside a defaulted `<=>`; `a != b` is rewritten as `!(a == b)` and `a > b` as `(a <=> b) > 0`. The return type says the ordering's strength: `std::strong_ordering` (ints), `std::weak_ordering` (case-insensitive strings), `std::partial_ordering` (floats, because of NaN).
@@ -211,11 +222,14 @@ struct Kernel {                                   // interface
   virtual std::string name() const { return "kernel"; }
 };
 struct GemmKernel final : Kernel {                // final: no further derivation
-  void run(Stream& s) override;                   // override: compiler checks the signature
+  void run(Stream& s) override { ++s.launched; }  // override: compiler checks the signature
   std::string name() const override { return "gemm"; }
 };
-std::unique_ptr<Kernel> k = std::make_unique<GemmKernel>();
-k->run(s);                                        // dynamic dispatch via the vtable
+int launch_one(Stream& s) {
+  std::unique_ptr<Kernel> k = std::make_unique<GemmKernel>();
+  k->run(s);                                      // dynamic dispatch via the vtable
+  return s.launched;
+}
 ```
 
 - **Public inheritance** means "is-a" and must be substitutable (Liskov). Private inheritance means "implemented in terms of" (prefer a member). Protected is rare.
@@ -226,22 +240,32 @@ k->run(s);                                        // dynamic dispatch via the vt
 Five traps, all demonstrated in the lab:
 
 ```cpp
+std::vector<std::string> calls;
 struct Base {
-  Base() { log(name()); }                        // 1. calls Base::name, not Derived's
+  Base() { calls.push_back(std::string("ctor sees ") + name()); }
+  virtual ~Base() { calls.push_back("~Base"); }
   virtual const char* name() const { return "Base"; }
   virtual int scale(int x = 1) const { return x; }
-  void f(int);
+  void f(int) { calls.push_back("Base::f(int)"); }
 };
 struct Derived : Base {
+  Derived() { calls.push_back(std::string("ctor sees ") + name()); }
+  ~Derived() override { calls.push_back("~Derived"); }
   const char* name() const override { return "Derived"; }
   int scale(int x = 100) const override { return x * 2; }
-  void f(double);                                // 3. hides Base::f(int) entirely
+  void f(double) { calls.push_back("Derived::f(double)"); }  // hides Base::f(int)
 };
-Base* b = new Derived;
-b->scale();         // 2. returns 2: Derived::scale with Base's default argument (1)
-Derived d; d.f(1);  // 3. calls f(double); add `using Base::f;` to bring f(int) back
-Base copy = d;      // 4. slicing: copy is a Base, its name() says "Base"
-delete b;           // 5. fine only because ~Base is virtual
+
+int five_traps() {
+  Base* b = new Derived;  // 1. the Base constructor logs "ctor sees Base", not "Derived"
+  int r = b->scale();     // 2. returns 2: Derived::scale with Base's default argument (1)
+  Derived d;
+  d.f(1);                 // 3. calls f(double); add `using Base::f;` to bring f(int) back
+  Base copy = d;          // 4. slicing: copy is a Base, copy.name() says "Base"
+  calls.push_back(copy.name());
+  delete b;               // 5. fine only because ~Base is virtual
+  return r;
+}
 ```
 
 1. **Virtual calls in constructors and destructors** go to the class whose constructor/destructor is running. While `Base()` runs, the `Derived` part doesn't exist yet, so the vptr points at `Base`'s vtable. Calling a pure virtual there is UB (usually "pure virtual method called" and abort).
@@ -257,12 +281,10 @@ The **non-virtual interface (NVI)** pattern makes the public function non-virtua
 A class can have several bases; each base subobject has its own vptr. The **diamond** problem: if `Readable` and `Writable` both derive from `Device`, then `ReadWrite : Readable, Writable` contains **two** `Device` subobjects, and `rw.id` is ambiguous.
 
 ```cpp
-struct Device    { int id; explicit Device(int i) : id(i) {} };
-struct Readable  : virtual Device { Readable() : Device(1) {} };
-struct Writable  : virtual Device { Writable() : Device(2) {} };
-struct ReadWrite : Readable, Writable { ReadWrite() : Device(3) {} };
-// one shared Device; rw.id == 3: the most-derived class constructs virtual bases,
-// and the Device(1)/Device(2) initialisers in the middle classes are ignored
+struct Device { int id; explicit Device(int i) : id(i) {} virtual ~Device() = default; };
+struct Readable : virtual Device { Readable() : Device(1) {} };
+struct Writable : virtual Device { Writable() : Device(2) {} };
+struct ReadWrite : Readable, Writable { ReadWrite() : Device(3) {} };  // most-derived builds Device
 ```
 
 Virtual inheritance shares one base subobject, at a cost: the base is found through an offset stored in the vtable, so accessing its members is an extra indirection, and the most-derived class must initialise it. In practice, use multiple inheritance for **interfaces** (abstract classes with no data) and avoid data in diamond bases.
@@ -338,7 +360,7 @@ Prompts:
 
 ## Lab
 
-[`labs/cpp/03_classes_and_raii.cpp`](../labs/cpp/03_classes_and_raii.cpp) uses a counting fake device allocator to prove there are no leaks (and one leak in `LeakyPair`), and checks initialisation order, the silent copy caused by a destructor, copy-and-swap, constructor-time dispatch, default arguments, name hiding, slicing, `dynamic_cast`, the diamond and `<=>`.
+**This page is the lab.** It's generated from [`03-classes-and-raii.cpp`](03-classes-and-raii.cpp), and every code block above is compiled from that file. Its hidden `main()` uses a counting fake device allocator to prove there are no leaks (and one leak in `LeakyPair`), and checks the `Tile` constructors, initialisation order, the silent copy caused by a destructor, copy-and-swap, the five inheritance traps, `dynamic_cast`, the diamond and `<=>`. Run it with `g++ -std=c++23 -O2 06-cpp/03-classes-and-raii.cpp && ./a.out`.
 
 Predict before running:
 1. Add `~Plain() = default;` to `Plain`. Does `std::move` still move the `Counted` member, or copy it? (`= default` still counts as user-declared. Check your answer.)

@@ -78,6 +78,9 @@ def render(src: Path) -> str:
             hidden = m.group(1) == "hide"
             continue
         if m := MD_LINE.match(raw):
+            if raw.rstrip().endswith("\\"):
+                raise SystemExit(f"{src.name}: a //! line ends with a backslash, which splices the next "
+                                 f"line into the comment; add text after it:\n  {raw}")
             flush()
             text = m.group(1) or ""
             emit(text)

@@ -180,7 +180,7 @@ Review time per page: core ≈ 45 min, brief ≈ 15 min, ⚡ box alone ≈ 5 min
 - [x] **Fact check (Dec 2026):** all *(verify)* markers resolved against vendor datasheets and official docs; hardware table in `00-crash/numbers.md` rebuilt.
 - [x] **Drafted:** all 189 pages written in full: 81 core and 108 brief (Dec 2026).
 - [x] **06 C++ rewritten in depth** (Dec 2026): every page expanded (P2 sections filled, code-reading Recall), new core page [smart pointers and ownership](06-cpp/05-smart-pointers-and-ownership.md) (pages 05–16 renumbered to 06–17), and [`labs/cpp`](labs/cpp/README.md): one self-checking, sanitizer-clean lab per page plus UB demos.
-- [ ] **Literate pages (prototype on 06/10):** [`06-cpp/10-memory-model-and-atomics.cpp`](06-cpp/10-memory-model-and-atomics.cpp) is the page and the lab in one file; [`tools/literate.py`](tools/literate.py) generates the `.md`, `tools/check.py` fails if it's stale, CMake runs it in `ctest`. Decide after using it whether to convert the other code-heavy C++ pages (03, 05, 11, 12, 15).
+- [x] **Literate C++ pages:** 03, 05, 10, 11, 12 and 15 are now one `.cpp` each (page + lab); [`tools/literate.py`](tools/literate.py) generates the `.md`, `tools/check.py` fails if it's stale, CMake runs them in `ctest`. The other C++ pages keep separate labs in [`labs/cpp`](labs/cpp/README.md).
 - [ ] **Pass 2 review:** my own read-through of each page (status draft → reviewed), rewriting in my own voice and recording recall scores with `tools/quiz.py`.
 Build order differs from reading order on purpose: the most valuable sections first.
 

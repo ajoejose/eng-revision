@@ -8,6 +8,7 @@ recall_score: null    # % of Recall questions answered correctly last time (tool
 last_tested: null
 last_verified: null   # for industry facts
 ---
+<!-- Generated from 05-smart-pointers-and-ownership.cpp by tools/literate.py. Edit 06-cpp/05-smart-pointers-and-ownership.cpp, not this file. -->
 
 # Smart pointers and ownership
 
@@ -79,12 +80,17 @@ Raw pointers are fine; **owning** raw pointers aren't. The C++ Core Guidelines' 
 ### 2. `std::unique_ptr`
 
 ```cpp
-auto w = std::make_unique<Widget>(42);   // C++14
-auto w2 = std::move(w);                  // ownership moves; w is now null
-Widget* raw = w2.get();                  // borrow without giving up ownership
-w2.reset(new Widget(1));                 // delete the old one, own the new one
-Widget* mine = w2.release();             // give up ownership: you must delete it
-auto arr = std::make_unique<float[]>(n); // array form: uses delete[], value-initialised
+bool unique_ptr_basics(std::size_t n) {
+  auto w = std::make_unique<Widget>(42);   // C++14
+  auto w2 = std::move(w);                  // ownership moves; w is now null
+  Widget* raw = w2.get();                  // borrow without giving up ownership
+  bool borrowed_ok = raw->v == 42;
+  w2.reset(new Widget(1));                 // delete the old one, own the new one (raw now dangles)
+  Widget* mine = w2.release();             // give up ownership: you must delete it
+  delete mine;
+  auto arr = std::make_unique<float[]>(n); // array form: uses delete[], value-initialised
+  return !w && borrowed_ok && arr[n - 1] == 0.0f;
+}
 ```
 
 - **Zero overhead.** With the default deleter (or any stateless deleter, like a captureless lambda) it's one pointer: empty-base optimisation stores the deleter in no space. A function-pointer deleter doubles it to 16 bytes. The generated code for `get()`, `*` and the destructor is the same as for a raw pointer.
@@ -92,9 +98,12 @@ auto arr = std::make_unique<float[]>(n); // array form: uses delete[], value-ini
 - **Custom deleters** make it the standard RAII wrapper for C handles:
 
 ```cpp
-std::unique_ptr<FILE, decltype(&std::fclose)> f(std::fopen("log.txt", "w"), &std::fclose);
-auto close = [](xrt_handle* h) { xrt_close(h); };                 // stateless → 8 bytes
-std::unique_ptr<xrt_handle, decltype(close)> dev(xrt_open(0));
+// a C API whose handles are opened and closed with plain functions (c_open/c_close)
+using HandlePtr = std::unique_ptr<c_handle, decltype(&c_close)>;     // function pointer: 16 bytes
+inline constexpr auto close_handle = [](c_handle* h) { c_close(h); };  // stateless lambda
+using SlimHandlePtr = std::unique_ptr<c_handle, decltype(close_handle)>;   // 8 bytes (EBO)
+static_assert(sizeof(HandlePtr) == 2 * sizeof(void*) && sizeof(SlimHandlePtr) == sizeof(void*));
+// HandlePtr h(c_open(3), &c_close);   SlimHandlePtr s(c_open(4));   // closed automatically
 ```
 
 - **Incomplete types.** `unique_ptr<Impl>` can be a member when `Impl` is only forward-declared (the pimpl idiom), but the destructor of the owning class must be *defined* in the .cpp where `Impl` is complete: write `~Widget();` in the header and `Widget::~Widget() = default;` in the .cpp. Otherwise you get "invalid application of sizeof to incomplete type" ([idioms](15-idioms.md)).
@@ -134,9 +143,11 @@ The lab counts allocations (2 vs 1) and shows the last row: after `make_shared` 
 ### 5. `std::weak_ptr` and cycles
 
 ```cpp
-std::weak_ptr<Widget> w = sp;      // doesn't change the strong count
-if (auto locked = w.lock()) {      // atomically: strong > 0 ? shared_ptr : empty
-  use(*locked);                    // safe: locked keeps it alive for this scope
+int observe(const std::weak_ptr<Widget>& w) {
+  if (auto locked = w.lock()) {      // atomically: strong > 0 ? shared_ptr : empty
+    return locked->v;                // safe: locked keeps it alive for this scope
+  }
+  return -1;                         // already destroyed
 }
 ```
 
@@ -146,8 +157,11 @@ Uses: caches (hold entries weakly so they vanish when unused), observer lists, a
 
 ```cpp
 struct Node {
-  std::shared_ptr<Node> next;   // owning forward edge
-  std::weak_ptr<Node>   prev;   // non-owning back edge
+  static inline int alive = 0;
+  std::shared_ptr<Node> next;  // owning
+  std::weak_ptr<Node> prev;    // non-owning back edge breaks the cycle
+  Node() { ++alive; }
+  ~Node() { --alive; }
 };
 ```
 
@@ -159,12 +173,13 @@ An object that needs to hand out `shared_ptr`s to itself (registering itself in 
 
 ```cpp
 struct Session : std::enable_shared_from_this<Session> {
+  std::vector<std::shared_ptr<Session>>* registry;
+  explicit Session(std::vector<std::shared_ptr<Session>>* r) : registry(r) {}
   void start() {
-    io.async_read([self = shared_from_this()] { self->on_read(); });   // keeps *this alive
+    registry->push_back(shared_from_this());   // shares the existing control block
+    // in async code: io.async_read([self = shared_from_this()] { self->on_read(); });
   }
 };
-auto s = std::make_shared<Session>();
-s->start();
 ```
 
 `enable_shared_from_this` stores a `weak_ptr` to the object, filled in when the first `shared_ptr` takes ownership. Consequences: `shared_from_this()` only works if the object is already owned by a `shared_ptr` (otherwise it throws `std::bad_weak_ptr` since C++17), and never from the constructor (not owned yet). Make the constructor private and offer a `static create()` factory to enforce it.
@@ -172,8 +187,10 @@ s->start();
 ### 7. The aliasing constructor
 
 ```cpp
-auto model = std::make_shared<Model>();
-std::shared_ptr<std::vector<float>> weights(model, &model->weights);
+struct Model { std::vector<float> weights = std::vector<float>(8, 1.0f); };
+std::shared_ptr<std::vector<float>> weights_of(const std::shared_ptr<Model>& model) {
+  return std::shared_ptr<std::vector<float>>(model, &model->weights);   // shares model's count
+}
 ```
 
 `weights` points at a member but shares `model`'s control block: as long as `weights` lives, the whole `Model` stays alive. Use it to hand out pointers to parts of an object (a layer's weights, a sub-buffer of a big allocation) without exposing the owner.
@@ -199,9 +216,10 @@ Conversions: `unique_ptr` → `shared_ptr` is implicit from an rvalue (`std::sha
 template <class T, class D = std::default_delete<T>>
 class MiniUnique {
  public:
-  explicit MiniUnique(T* p = nullptr, D d = D{}) noexcept : p_(p), d_(std::move(d)) {}
+  MiniUnique() = default;
+  explicit MiniUnique(T* p, D d = D{}) noexcept : p_(p), d_(std::move(d)) {}
   ~MiniUnique() { reset(); }
-  MiniUnique(const MiniUnique&) = delete;                       // sole owner
+  MiniUnique(const MiniUnique&) = delete;
   MiniUnique& operator=(const MiniUnique&) = delete;
   MiniUnique(MiniUnique&& o) noexcept : p_(std::exchange(o.p_, nullptr)), d_(std::move(o.d_)) {}
   MiniUnique& operator=(MiniUnique&& o) noexcept {
@@ -209,35 +227,44 @@ class MiniUnique {
     return *this;
   }
   T* release() noexcept { return std::exchange(p_, nullptr); }
-  void reset(T* p = nullptr) noexcept { if (T* old = std::exchange(p_, p)) d_(old); }  // swap first:
-  T* get() const noexcept { return p_; }                                               // safe if d_ re-enters
+  void reset(T* p = nullptr) noexcept { if (T* old = std::exchange(p_, p)) d_(old); }
+  T* get() const noexcept { return p_; }
   T& operator*() const { return *p_; }
   T* operator->() const noexcept { return p_; }
   explicit operator bool() const noexcept { return p_ != nullptr; }
  private:
-  T* p_;
-  [[no_unique_address]] D d_;                                   // stateless deleter: 0 bytes
+  T* p_ = nullptr;
+  [[no_unique_address]] D d_;
 };
 
 template <class T>
 class MiniShared {
-  struct Block { std::atomic<long> strong{1}; T* obj; };
+  struct Block {
+    std::atomic<long> strong{1};
+    T* obj;
+    explicit Block(T* o) : obj(o) {}
+  };
  public:
-  explicit MiniShared(T* p = nullptr) : b_(p ? new Block{1, p} : nullptr) {}
+  MiniShared() = default;
+  explicit MiniShared(T* p) : b_(p ? new Block(p) : nullptr) {}
   MiniShared(const MiniShared& o) noexcept : b_(o.b_) {
-    if (b_) b_->strong.fetch_add(1, std::memory_order_relaxed);   // gaining an owner needs no ordering
+    if (b_) b_->strong.fetch_add(1, std::memory_order_relaxed);  // a new owner needs no ordering
   }
   MiniShared(MiniShared&& o) noexcept : b_(std::exchange(o.b_, nullptr)) {}
   MiniShared& operator=(MiniShared o) noexcept { std::swap(b_, o.b_); return *this; }  // copy-and-swap
   ~MiniShared() {
-    if (b_ && b_->strong.fetch_sub(1, std::memory_order_acq_rel) == 1) {  // last owner
+    // release: our last use happens-before the delete; acquire: the deleter sees everyone's.
+    // (Boost writes release + an acquire fence; acq_rel is equivalent here and TSan-friendly.)
+    if (b_ && b_->strong.fetch_sub(1, std::memory_order_acq_rel) == 1) {
       delete b_->obj;
       delete b_;
     }
   }
   long use_count() const noexcept { return b_ ? b_->strong.load(std::memory_order_relaxed) : 0; }
+  T* get() const noexcept { return b_ ? b_->obj : nullptr; }
+  T& operator*() const { return *b_->obj; }
  private:
-  Block* b_;
+  Block* b_ = nullptr;
 };
 ```
 
@@ -301,7 +328,7 @@ Rust's split between `Rc` and `Arc` makes the atomic cost opt-in, and the compil
 
 ## Lab
 
-[`labs/cpp/05_smart_pointers.cpp`](../labs/cpp/05_smart_pointers.cpp) replaces global `operator new`/`delete` to count allocations, then checks `unique_ptr` sizes with three kinds of deleter, wraps a fake C handle, compares `make_shared` with `shared_ptr(new T)`, shows the object destroyed but the block still allocated while a `weak_ptr` lives, leaks a cycle (and fixes it), exercises `enable_shared_from_this` and `bad_weak_ptr`, the aliasing constructor, type-erased deleters and `atomic<shared_ptr>`, and tests `MiniUnique`/`MiniShared` (TSan-clean).
+**This page is the lab.** It's generated from [`05-smart-pointers-and-ownership.cpp`](05-smart-pointers-and-ownership.cpp), and every code block above except the runtime sketch is compiled from that file. Its hidden `main()` replaces global `operator new`/`delete` to count allocations, then checks `unique_ptr` sizes with three kinds of deleter, compares `make_shared` with `shared_ptr(new T)`, shows the object destroyed but the block still allocated while a `weak_ptr` lives, leaks a cycle (and fixes it), exercises `enable_shared_from_this` and `bad_weak_ptr`, the aliasing constructor, type-erased deleters and `atomic<shared_ptr>`, and tests `MiniUnique`/`MiniShared` from four threads (TSan-clean).
 
 Predict before running:
 1. How many allocations does `std::shared_ptr<int> s = std::make_unique<int>(5);` do in total?

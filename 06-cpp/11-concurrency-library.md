@@ -8,6 +8,7 @@ recall_score: null    # % of Recall questions answered correctly last time (tool
 last_tested: null
 last_verified: null   # for industry facts
 ---
+<!-- Generated from 11-concurrency-library.cpp by tools/literate.py. Edit 06-cpp/11-concurrency-library.cpp, not this file. -->
 
 # Concurrency library
 
@@ -53,12 +54,20 @@ A mutex protects an **invariant** over some data (the deque and its size), not a
 ### 1. Threads
 
 ```cpp
-std::thread t(work, std::ref(results), 42);   // args are decay-copied; std::ref passes a reference
-t.join();                                      // or t.detach(): rarely right
+int thread_basics() {
+  std::vector<int> results(1);
+  auto work = [](std::vector<int>& out, int x) { out[0] = x; };
+  std::thread t(work, std::ref(results), 42);   // args are decay-copied; std::ref passes a reference
+  t.join();                                     // or t.detach(): rarely right
 
-std::jthread w([](std::stop_token st) {        // C++20
-  while (!st.stop_requested()) poll_device();
-});                                            // ~jthread: request_stop() then join()
+  std::atomic<int> polls{0};
+  {
+    std::jthread w([&polls](std::stop_token st) {   // C++20
+      while (!st.stop_requested()) { ++polls; std::this_thread::yield(); }   // poll_device()
+    });
+  }                                             // ~jthread: request_stop() then join()
+  return results[0];
+}
 ```
 
 - Destroying a joinable `std::thread` calls `std::terminate`. That includes an exception unwinding past it, which is why `jthread` (or a joining RAII wrapper) is the default.
@@ -83,9 +92,11 @@ std::jthread w([](std::stop_token st) {        // C++20
 | `std::shared_lock` | shared (reader) ownership of a `shared_mutex` |
 
 ```cpp
+struct Account { std::mutex m; long balance; };
 void transfer(Account& from, Account& to, long amount) {
   std::scoped_lock lk(from.m, to.m);   // safe even when another thread calls transfer(to, from)
-  from.balance -= amount;  to.balance += amount;
+  from.balance -= amount;
+  to.balance += amount;
 }
 ```
 
@@ -94,13 +105,16 @@ void transfer(Account& from, Account& to, long amount) {
 ### 3. Condition variables
 
 ```cpp
-std::mutex m; std::condition_variable cv; bool ready = false;
-// waiter
-std::unique_lock lk(m);
-cv.wait(lk, [&] { return ready; });     // = while (!ready) cv.wait(lk);
-// notifier
-{ std::lock_guard g(m); ready = true; } // change the state under the mutex...
-cv.notify_one();                         // ...then notify (unlocked is fine and avoids a wake-then-block)
+bool cv_handoff() {
+  std::mutex m; std::condition_variable cv; bool ready = false;
+  std::jthread notifier([&] {
+    { std::lock_guard g(m); ready = true; }  // change the state under the mutex...
+    cv.notify_one();                         // ...then notify (unlocked is fine and avoids a wake-then-block)
+  });
+  std::unique_lock lk(m);                    // the waiter
+  cv.wait(lk, [&] { return ready; });        // = while (!ready) cv.wait(lk);
+  return ready;
+}
 ```
 
 - `wait` atomically unlocks the mutex and sleeps; it re-locks before returning.
@@ -115,27 +129,29 @@ template <class T>
 class BlockingQueue {
  public:
   explicit BlockingQueue(std::size_t cap) : cap_(cap) {}
-  bool push(T v) {
+  bool push(T v) {                                   // blocks while full; false if closed
     std::unique_lock lk(m_);
     not_full_.wait(lk, [&] { return q_.size() < cap_ || closed_; });
     if (closed_) return false;
     q_.push_back(std::move(v));
-    lk.unlock();
+    lk.unlock();                                     // notify without holding the lock
     not_empty_.notify_one();
     return true;
   }
-  std::optional<T> pop() {
+  std::optional<T> pop() {                           // blocks while empty; nullopt once closed and drained
     std::unique_lock lk(m_);
     not_empty_.wait(lk, [&] { return !q_.empty() || closed_; });
-    if (q_.empty()) return std::nullopt;        // closed and drained
-    T v = std::move(q_.front());  q_.pop_front();
+    if (q_.empty()) return std::nullopt;
+    T v = std::move(q_.front());
+    q_.pop_front();
     lk.unlock();
     not_full_.notify_one();
     return v;
   }
   void close() {
     { std::lock_guard lk(m_); closed_ = true; }
-    not_empty_.notify_all();  not_full_.notify_all();
+    not_empty_.notify_all();
+    not_full_.notify_all();
   }
  private:
   std::mutex m_;
@@ -151,14 +167,20 @@ Design points interviewers look for: **bounded** (back-pressure, so a fast produ
 ### 5. Futures, promises, packaged tasks, async
 
 ```cpp
-std::promise<int> p;  std::future<int> f = p.get_future();
-std::jthread t([&] { try { p.set_value(compute()); } catch (...) { p.set_exception(std::current_exception()); } });
-int v = f.get();                           // blocks; rethrows the worker's exception
+int futures_tour() {
+  std::promise<int> p;  std::future<int> f = p.get_future();
+  std::jthread t([&p] {
+    try { p.set_value(6 * 7); } catch (...) { p.set_exception(std::current_exception()); }
+  });
+  int v = f.get();                                   // blocks; rethrows the worker's exception
 
-std::packaged_task<int()> task(compute);   // wraps a callable + its promise
-auto f2 = task.get_future();  pool.push(std::move(task));
+  std::packaged_task<int()> task([] { return 1; });  // wraps a callable + its promise
+  auto f2 = task.get_future();
+  std::jthread runner(std::move(task));              // or push it into a pool's queue
 
-auto f3 = std::async(std::launch::async, compute);   // new thread
+  auto f3 = std::async(std::launch::async, [] { return 2; });   // new thread
+  return v + f2.get() + f3.get();                    // 42 + 1 + 2
+}
 ```
 
 - A `future` is one-shot: `get()` once (use `shared_future` for several readers). `wait_for(0s)` polls readiness.
@@ -175,16 +197,17 @@ class ThreadPool {
     for (unsigned i = 0; i < n; ++i)
       workers_.emplace_back([this] { while (auto task = q_.pop()) (*task)(); });
   }
-  ~ThreadPool() { q_.close(); }                   // workers drain the queue, then jthreads join
-  template <class F> auto submit(F f) -> std::future<decltype(f())> {
+  ~ThreadPool() { q_.close(); }                      // jthreads join after the queue drains
+  template <class F>
+  auto submit(F f) -> std::future<decltype(f())> {
     auto task = std::make_shared<std::packaged_task<decltype(f())()>>(std::move(f));
     auto fut = task->get_future();
-    q_.push([task] { (*task)(); });               // shared_ptr: std::function needs copyable callables
+    q_.push([task] { (*task)(); });
     return fut;
   }
  private:
   BlockingQueue<std::function<void()>> q_;
-  std::vector<std::jthread> workers_;             // last member → destroyed (joined) first
+  std::vector<std::jthread> workers_;                // declared last: destroyed (joined) first
 };
 ```
 
@@ -284,7 +307,7 @@ Rust's `Mutex<T>` makes "the mutex protects this data" part of the type, which i
 
 ## Lab
 
-[`labs/cpp/11_concurrency.cpp`](../labs/cpp/11_concurrency.cpp) runs a `jthread` with a `stop_callback`, transfers money between two accounts in opposite lock orders with `scoped_lock`, moves 10,000 items through the bounded queue with two producers and two consumers, sums ranges through the thread pool (including an exception), uses a latch, a barrier with a completion step and a semaphore, a `shared_mutex`, `call_once` and `thread_local`. It's TSan-clean.
+**This page is the lab.** It's generated from [`11-concurrency-library.cpp`](11-concurrency-library.cpp), and every code block above except `std::execution` (not in GCC 13's library) is compiled from that file. Its hidden `main()` runs the snippets, a `jthread` with a `stop_callback`, money transfers between two accounts in opposite lock orders, 10,000 items through the bounded queue with two producers and two consumers, sums through the thread pool (including an exception), a latch, a barrier with a completion step, a semaphore, a `shared_mutex`, `call_once` and `thread_local`. It's TSan-clean.
 
 Predict before running:
 1. Replace `scoped_lock` in `transfer` with two `lock_guard`s in argument order. What happens, and what does TSan report?

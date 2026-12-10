@@ -8,6 +8,7 @@ recall_score: null    # % of Recall questions answered correctly last time (tool
 last_tested: null
 last_verified: null   # for industry facts
 ---
+<!-- Generated from 12-stl-internals.cpp by tools/literate.py. Edit 06-cpp/12-stl-internals.cpp, not this file. -->
 
 # STL internals
 
@@ -48,7 +49,7 @@ Using the standard library well means knowing its costs: when containers allocat
  deque<T>    [map ptr | start it | finish it] ──► map: [*][*][*] ──► fixed-size blocks of elements
  list<T>     ⇄ [prev|next|e] ⇄ [prev|next|e] ⇄ ...                           one allocation per element
  map<K,V>             [B: k|v]                                                red-black tree, one node per element
-                     /        \
+                     /        \                                               (balanced: height ≤ 2 log n)
               [R: k|v]        [R: k|v]
  unordered_map<K,V>  buckets: [ ][•][ ][•][•]...      load factor = size / bucket_count
                                   │     │  └► [h|k|v] → [h|k|v]               chained nodes
@@ -86,29 +87,72 @@ A vector holds three pointers: `begin`, `end` (one past the last element) and `e
 **Raw storage and placement new.** Capacity beyond `size()` is uninitialised memory, not default-constructed objects. Elements are created with placement new (`::new (p) T(args...)`, or `std::construct_at`) and destroyed explicitly (`std::destroy_at`).
 
 ```cpp
-template <class... Args>
-T& MiniVec<T>::emplace_back(Args&&... args) {
-  if (size_ == cap_) {
-    std::size_t new_cap = cap_ ? cap_ * 2 : 1;
-    T* fresh = static_cast<T*>(::operator new(new_cap * sizeof(T)));      // raw storage
-    try { ::new (fresh + size_) T(std::forward<Args>(args)...); }        // new element FIRST:
-    catch (...) { ::operator delete(fresh); throw; }                      // args may refer into data_
+template <class T>
+class MiniVec {
+ public:
+  MiniVec() = default;
+  ~MiniVec() { clear(); ::operator delete(data_); }
+  MiniVec(const MiniVec&) = delete;
+  MiniVec& operator=(const MiniVec&) = delete;
+
+  std::size_t size() const { return size_; }
+  std::size_t capacity() const { return cap_; }
+  T& operator[](std::size_t i) { return data_[i]; }
+  T* begin() { return data_; }
+  T* end() { return data_ + size_; }
+
+  void reserve(std::size_t n) {
+    if (n <= cap_) return;
+    T* fresh = static_cast<T*>(::operator new(n * sizeof(T)));   // raw storage, no constructors
     std::size_t built = 0;
     try {
-      for (; built < size_; ++built)
-        ::new (fresh + built) T(std::move_if_noexcept(data_[built]));     // relocate
-    } catch (...) {                                                       // strong guarantee
-      std::destroy_n(fresh, built); std::destroy_at(fresh + size_);
-      ::operator delete(fresh); throw;
+      for (; built < size_; ++built)                                // move if noexcept, else copy
+        ::new (fresh + built) T(std::move_if_noexcept(data_[built]));
+    } catch (...) {                                                 // strong guarantee: undo, rethrow
+      std::destroy_n(fresh, built);
+      ::operator delete(fresh);
+      throw;
     }
     std::destroy_n(data_, size_);
     ::operator delete(data_);
-    data_ = fresh;  cap_ = new_cap;
-  } else {
-    ::new (data_ + size_) T(std::forward<Args>(args)...);
+    data_ = fresh;
+    cap_ = n;
   }
-  return data_[size_++];
-}
+  template <class... Args>
+  T& emplace_back(Args&&... args) {
+    if (size_ == cap_) {
+      // Build the new element first: args may alias an element we're about to move.
+      std::size_t new_cap = cap_ ? cap_ * 2 : 1;
+      T* fresh = static_cast<T*>(::operator new(new_cap * sizeof(T)));
+      try { ::new (fresh + size_) T(std::forward<Args>(args)...); }
+      catch (...) { ::operator delete(fresh); throw; }
+      std::size_t built = 0;
+      try {
+        for (; built < size_; ++built) ::new (fresh + built) T(std::move_if_noexcept(data_[built]));
+      } catch (...) {
+        std::destroy_n(fresh, built);
+        std::destroy_at(fresh + size_);
+        ::operator delete(fresh);
+        throw;
+      }
+      std::destroy_n(data_, size_);
+      ::operator delete(data_);
+      data_ = fresh;
+      cap_ = new_cap;
+    } else {
+      ::new (data_ + size_) T(std::forward<Args>(args)...);
+    }
+    return data_[size_++];
+  }
+  void push_back(const T& v) { emplace_back(v); }
+  void push_back(T&& v) { emplace_back(std::move(v)); }
+  void pop_back() { std::destroy_at(data_ + --size_); }
+  void clear() { std::destroy_n(data_, size_); size_ = 0; }
+
+ private:
+  T* data_ = nullptr;
+  std::size_t size_ = 0, cap_ = 0;
+};
 ```
 
 The subtle case is `v.push_back(v[0])` when the vector is full: the argument refers into the old buffer, so the new element must be constructed before the old elements are moved away. The lab tests exactly that.
@@ -134,8 +178,11 @@ The subtle case is `v.push_back(v[0])` when the vector is full: the argument ref
 Three bugs from this table: holding a pointer into a vector across `push_back`; erasing in a loop without using the iterator returned by `erase`; iterating an `unordered_map` while inserting into it.
 
 ```cpp
-for (auto it = v.begin(); it != v.end();)
-  it = should_drop(*it) ? v.erase(it) : std::next(it);   // erase returns the next valid iterator
+template <class T, class Pred>
+void erase_where(std::vector<T>& v, Pred should_drop) {
+  for (auto it = v.begin(); it != v.end();)
+    it = should_drop(*it) ? v.erase(it) : std::next(it);   // erase returns the next valid iterator
+}
 ```
 
 ### 4. `deque` and `list`
@@ -189,10 +236,14 @@ Every container takes an allocator type parameter that provides `allocate(n)`/`d
 | `new_delete_resource()` | the global heap | default |
 
 ```cpp
-std::byte buffer[16 * 1024];
-std::pmr::monotonic_buffer_resource arena(buffer, sizeof buffer, std::pmr::null_memory_resource());
-std::pmr::vector<int> tiles(&arena);            // all memory from the stack buffer
-std::pmr::string name("...", &arena);
+std::size_t pmr_demo() {
+  std::byte buffer[16 * 1024];
+  std::pmr::monotonic_buffer_resource arena(buffer, sizeof buffer, std::pmr::null_memory_resource());
+  std::pmr::vector<int> tiles(&arena);            // all memory from the stack buffer
+  tiles.assign(256, 1);
+  std::pmr::string name("a long name that would normally allocate on the heap", &arena);
+  return tiles.size() + name.size();              // everything freed at once with the arena
+}
 ```
 
 Costs: one virtual call per allocation and an extra pointer per container. Benefits: allocation becomes a pointer bump, related data ends up contiguous, and freeing a whole phase's data is free. The lab builds a vector and a long string with zero global heap allocations.
@@ -229,12 +280,16 @@ Use `nth_element` for medians and percentiles (latency p99), `partial_sort` for 
 ### Running example: tile descriptors for a GEMM schedule
 
 ```cpp
-std::vector<TileDesc> tiles;
-tiles.reserve(num_tiles);                 // one allocation; pointers stay valid while filling
-for (int t = 0; t < num_tiles; ++t) tiles.push_back(make_desc(t));
-// lookup by tile ID: IDs are dense 0..num_tiles-1, so the vector IS the map
-const TileDesc& d = tiles[id];            // one load
-// versus std::unordered_map<int, TileDesc>: hash + bucket load + node load (+ allocation per tile)
+struct TileDesc { std::uint64_t addr; std::uint32_t rows, cols; };
+TileDesc make_desc(int t) { return {static_cast<std::uint64_t>(t) * 4096, 64, 64}; }
+
+const TileDesc& build_and_lookup(std::vector<TileDesc>& tiles, int num_tiles, int id) {
+  tiles.reserve(num_tiles);                 // one allocation; pointers stay valid while filling
+  for (int t = 0; t < num_tiles; ++t) tiles.push_back(make_desc(t));
+  // lookup by tile ID: IDs are dense 0..num_tiles-1, so the vector IS the map
+  return tiles[id];                         // one load
+  // versus std::unordered_map<int, TileDesc>: hash + bucket load + node load (+ allocation per tile)
+}
 ```
 
 For a compiler's symbol table keyed by name with lots of lookups, a Swiss table with heterogeneous `string_view` lookup; for an op registry built once at start-up and only read, a sorted `vector<pair<string_view, OpInfo>>` with `lower_bound`.
@@ -286,7 +341,7 @@ Other languages: Rust's `Vec` (×2 growth) and `HashMap` (a SwissTable port, `ha
 
 ## Lab
 
-[`labs/cpp/12_stl_internals.cpp`](../labs/cpp/12_stl_internals.cpp) implements `MiniVec` (growth, `move_if_noexcept`, strong guarantee, self-aliasing `push_back`), counts `std::vector` reallocations, checks invalidation and stability, erase patterns, `unordered_map` rehashing with a surviving reference, `map` insertion traps and node handles, allocation-free heterogeneous lookup, SSO, `deque` reference stability, a PMR arena with zero heap allocations, and the `vector<bool>` proxy.
+**This page is the lab.** It's generated from [`12-stl-internals.cpp`](12-stl-internals.cpp), and every code block above is compiled from that file. Its hidden `main()` tests `MiniVec` (growth, `move_if_noexcept`, the strong guarantee, self-aliasing `push_back`), counts `std::vector` reallocations, checks invalidation and stability, erase patterns, `unordered_map` rehashing with a surviving reference, `map` insertion traps and node handles, allocation-free heterogeneous lookup, SSO, `deque` reference stability, a PMR arena with zero heap allocations, and the `vector<bool>` proxy.
 
 Predict before running:
 1. Change `MiniVec` growth to `cap_ + 4`. How many relocations for 1,000 `emplace_back`s?

@@ -8,6 +8,7 @@ recall_score: null    # % of Recall questions answered correctly last time (tool
 last_tested: null
 last_verified: null   # for industry facts
 ---
+<!-- Generated from 15-idioms.cpp by tools/literate.py. Edit 06-cpp/15-idioms.cpp, not this file. -->
 
 # Idioms
 
@@ -56,26 +57,31 @@ Idioms are reusable solutions to problems the language doesn't solve directly: h
 ### 1. Pimpl
 
 ```cpp
-// runtime.h — what users see
+// --- runtime.h: what users see (no implementation types, stable layout) ---
 class Runtime {
  public:
   explicit Runtime(int device);
-  ~Runtime();                          // declared here...
+  ~Runtime();                              // declared here, defined where Impl is complete
   Runtime(Runtime&&) noexcept;
   Runtime& operator=(Runtime&&) noexcept;
   int submit(int job);
+  int device() const;
  private:
-  struct Impl;                         // forward declaration only
+  struct Impl;                             // forward declaration only
   std::unique_ptr<Impl> impl_;
 };
-
-// runtime.cpp
-struct Runtime::Impl { int device; std::vector<int> queue; /* driver handles, caches ... */ };
-Runtime::Runtime(int d) : impl_(std::make_unique<Impl>(Impl{d, {}})) {}
-Runtime::~Runtime() = default;         // ...defined where Impl is complete
+// --- runtime.cpp ---
+struct Runtime::Impl {
+  int device;
+  std::vector<int> queue;                  // free to change without recompiling users
+  int submitted = 0;
+};
+Runtime::Runtime(int device) : impl_(std::make_unique<Impl>(Impl{device, {}, 0})) {}
+Runtime::~Runtime() = default;
 Runtime::Runtime(Runtime&&) noexcept = default;
 Runtime& Runtime::operator=(Runtime&&) noexcept = default;
-int Runtime::submit(int job) { impl_->queue.push_back(job); return (int)impl_->queue.size(); }
+int Runtime::submit(int job) { impl_->queue.push_back(job); return ++impl_->submitted; }
+int Runtime::device() const { return impl_->device; }
 ```
 
 - **Why the out-of-line destructor:** `unique_ptr<Impl>`'s deleter needs `sizeof(Impl)`, so any function that might destroy `impl_` (destructor, move assignment) must be compiled where `Impl` is complete. Defaulting them in the header fails with "incomplete type".
@@ -88,6 +94,7 @@ int Runtime::submit(int job) { impl_->queue.push_back(job); return (int)impl_->q
 The goal: `std::vector<AnyKernel>` holding a `Scale`, a `Bias` and a `Lut` that share no base class, stored by value.
 
 ```cpp
+namespace simple {   // the plain version; the small-buffer version is in section 3
 class AnyKernel {
   struct Concept {                                       // the interface, internal
     virtual ~Concept() = default;
@@ -107,11 +114,17 @@ class AnyKernel {
   AnyKernel(AnyKernel&&) noexcept = default;
   double run(double x) const { return self_->run(x); }
 };
+}  // namespace simple
+
+// three kernels with no common base class
+struct Scale { double a; double run(double x) const { return a * x; } };
+struct Bias { double b; double run(double x) const { return x + b; } };
+struct Lut { double table[16]; double run(double x) const { return table[static_cast<int>(x) & 15]; } };  // 128 B
 ```
 
 - The **constructor template** is where the concrete type is still known; after that, only the `Concept` interface is.
 - Users need no base class and no `virtual` in their types; any type with `run(double) const` works (a concept can check it at the constructor).
-- The lab's version adds a 32-byte **small buffer**: `Scale` and `Bias` are constructed in place (no allocation), while the 128-byte `Lut` goes to the heap, and copies preserve that.
+- The version in section 3 adds a 32-byte **small buffer**: `Scale` and `Bias` are constructed in place (no allocation), while the 128-byte `Lut` goes to the heap, and copies preserve that.
 - The same structure is behind `std::function` (call + copy + destroy), `std::any` (copy + destroy + type_info), `std::shared_ptr` (deleter), `std::move_only_function`, `std::format`'s argument store and `llvm::unique_function`. Hand-rolled vtables (a static struct of function pointers instead of virtual functions) are a common optimisation.
 
 ### 3. Small-buffer optimisation
@@ -128,20 +141,62 @@ Store objects up to some size inside the owning object; spill to the heap otherw
 
 Trade-offs: the owner gets bigger (a `SmallVector<T, 16>` member costs 16 × sizeof(T) even when empty), moving an inline object means moving or copying its bytes (so `noexcept` and stable addresses need care), and alignment of the buffer must cover the stored type. Choose N from measurement: the size that covers, say, 95% of real cases.
 
+The full small-buffer version of `AnyKernel`: models up to 32 bytes are built inside the object with placement new, bigger ones go to the heap, and copies preserve where each lives.
+
+```cpp
+class AnyKernel {
+  struct Concept {
+    virtual ~Concept() = default;
+    virtual double run(double) const = 0;
+    virtual Concept* clone_into(void* buf) const = 0;   // placement copy into a buffer
+    virtual Concept* clone_heap() const = 0;
+  };
+  template <class K> struct Model final : Concept {
+    K k;
+    explicit Model(K x) : k(std::move(x)) {}
+    double run(double x) const override { return k.run(x); }
+    Concept* clone_into(void* buf) const override { return ::new (buf) Model(*this); }
+    Concept* clone_heap() const override { return new Model(*this); }
+  };
+  static constexpr std::size_t kBuf = 32;
+  alignas(std::max_align_t) unsigned char buf_[kBuf];
+  Concept* self_ = nullptr;
+  bool on_heap() const { return reinterpret_cast<const unsigned char*>(self_) != buf_; }
+  void destroy() { if (!self_) return; if (on_heap()) delete self_; else self_->~Concept(); self_ = nullptr; }
+
+ public:
+  template <class K, class = std::enable_if_t<!std::is_same_v<std::decay_t<K>, AnyKernel>>>
+  AnyKernel(K k) {
+    using M = Model<std::decay_t<K>>;
+    if constexpr (sizeof(M) <= kBuf && alignof(M) <= alignof(std::max_align_t)) self_ = ::new (buf_) M(std::move(k));
+    else self_ = new M(std::move(k));
+  }
+  AnyKernel(const AnyKernel& o) : self_(o.on_heap() ? o.self_->clone_heap() : o.self_->clone_into(buf_)) {}
+  AnyKernel& operator=(AnyKernel o) { destroy(); self_ = o.on_heap() ? std::exchange(o.self_, nullptr) : o.self_->clone_into(buf_); return *this; }
+  ~AnyKernel() { destroy(); }
+  double run(double x) const { return self_->run(x); }
+  bool is_inline() const { return !on_heap(); }
+};
+```
+
 ### 4. Policy-based design
 
 ```cpp
-struct NoCheck     { static void check(std::size_t, std::size_t) {} };
-struct BoundsCheck { static void check(std::size_t i, std::size_t n) { if (i >= n) throw std::out_of_range("tile"); } };
+struct NoCheck { static void check(std::size_t, std::size_t) {} };
+struct BoundsCheck {
+  static void check(std::size_t i, std::size_t n) { if (i >= n) throw std::out_of_range("tile index"); }
+};
+struct HeapStorage { std::vector<float> data; explicit HeapStorage(std::size_t n) : data(n) {} float* ptr() { return data.data(); } };
+template <std::size_t N> struct InlineStorage { float data[N]{}; explicit InlineStorage(std::size_t) {} float* ptr() { return data; } };
 
 template <class Storage, class Check = NoCheck>
-class Tile : private Storage {                // inherit to get EBO for empty policies
+class Tile : private Storage {             // policies combined at compile time, zero overhead
  public:
+  explicit Tile(std::size_t n) : Storage(n), n_(n) {}
   float& at(std::size_t i) { Check::check(i, n_); return this->ptr()[i]; }
-  ...
+ private:
+  std::size_t n_;
 };
-Tile<InlineStorage<16>> fast(16);             // no checks, inline storage
-Tile<HeapStorage, BoundsCheck> safe(16);      // heap, checked
 ```
 
 Each combination is a separate type with everything inlined: `NoCheck::check` compiles to nothing. The standard library uses the idea everywhere: allocators, comparators, hashers, char traits, `std::unique_ptr`'s deleter. Downsides: combinatorial instantiations and types that differ only by policy can't be mixed without templates or type erasure (which is what PMR addresses for allocators, [STL internals](12-stl-internals.md)).
@@ -149,12 +204,16 @@ Each combination is a separate type with everything inlined: `NoCheck::check` co
 ### 5. Strong types
 
 ```cpp
-template <class Tag> struct Strong { std::size_t v; constexpr explicit Strong(std::size_t x) : v(x) {} ... };
+template <class Tag> struct Strong {
+  std::size_t v;
+  constexpr explicit Strong(std::size_t x) : v(x) {}
+  friend constexpr Strong operator+(Strong a, Strong b) { return Strong{a.v + b.v}; }
+  friend constexpr bool operator==(Strong, Strong) = default;
+};
 using Bytes = Strong<struct BytesTag>;
 using Elements = Strong<struct ElementsTag>;
-void dma(Bytes n);
-dma(Elements{64});              // compile error
-dma(to_bytes(Elements{64}, 2)); // explicit conversion with the element size
+constexpr Bytes to_bytes(Elements e, std::size_t elem_size) { return Bytes{e.v * elem_size}; }
+void dma(Bytes) {}                         // dma(Elements{64}) doesn't compile
 ```
 
 Wrapping a primitive in a distinct type with an `explicit` constructor turns unit mistakes (bytes vs elements, rows vs columns, host vs device addresses, nanoseconds vs cycles) into compile errors at zero run-time cost. `std::chrono::duration` is the standard library's best example. `enum class` does the same for flags and IDs.
@@ -168,10 +227,17 @@ template <class F> class ScopeExit {
   explicit ScopeExit(F f) : f_(std::move(f)) {}
   ~ScopeExit() { if (active_) f_(); }
   void dismiss() { active_ = false; }
+  ScopeExit(const ScopeExit&) = delete;
+  ScopeExit& operator=(const ScopeExit&) = delete;
 };
-ScopeExit rollback([&] { undo_partial_upload(); });
-upload_all();
-rollback.dismiss();             // success: keep the changes
+
+bool upload_with_rollback(bool fail, std::vector<std::string>& log) {
+  ScopeExit rollback([&] { log.push_back("undo partial upload"); });
+  log.push_back("upload");
+  if (fail) return false;      // early exit: rollback runs
+  rollback.dismiss();          // success: keep the changes
+  return true;
+}
 ```
 
 RAII for one-off cleanup or transactional rollback without writing a class each time. Variants: `scope_exit` (always), `scope_fail` (only during unwinding, via `std::uncaught_exceptions()`), `scope_success`, proposed in the Library Fundamentals TS v3. MLIR's `OpBuilder::InsertionGuard` and LLVM's `make_scope_exit` are common examples.
@@ -179,10 +245,21 @@ RAII for one-off cleanup or transactional rollback without writing a class each 
 ### 7. Passkey, NVI and hidden friends
 
 **Passkey:** give a constructor a parameter of a type only one class can create, so the constructor can be public (usable by `std::make_unique`/`make_shared`) yet callable only by that class:
+
 ```cpp
-class Key { friend class Device; Key() = default; };
-class Buffer { public: Buffer(Key, int bytes); };
-std::make_unique<Buffer>(Key{}, 4096);   // compiles only inside Device
+class Device;
+class Key { friend class Device; Key() = default; };   // only Device can make a Key
+class Buffer {
+ public:
+  Buffer(Key, int bytes) : bytes_(bytes) {}            // public, but needs a Key
+  int bytes() const { return bytes_; }
+ private:
+  int bytes_;
+};
+class Device {
+ public:
+  std::unique_ptr<Buffer> alloc(int bytes) { return std::make_unique<Buffer>(Key{}, bytes); }
+};
 ```
 
 **Non-virtual interface (NVI):** the public function is non-virtual and calls a private virtual; the base enforces pre/post-conditions, locking or timing around every override ([classes](03-classes-and-raii.md)).
@@ -235,7 +312,7 @@ Rust's `dyn Trait` and Go's interfaces are type erasure built into the language:
 
 ## Lab
 
-[`labs/cpp/15_idioms.cpp`](../labs/cpp/15_idioms.cpp) implements a pimpl `Runtime` (one pointer in size), an `AnyKernel` type erasure with a 32-byte small buffer (two inline kernels, one heap kernel, value copies), a policy-based `Tile`, `Bytes`/`Elements` strong types, a dismissible scope guard and a passkey-protected constructor.
+**This page is the lab.** It's generated from [`15-idioms.cpp`](15-idioms.cpp), and every code block above is compiled from that file. Its hidden `main()` checks the pimpl `Runtime` (one pointer in size), both `AnyKernel`s (with the small buffer: two inline kernels, one heap kernel, value copies), the policy-based `Tile`, `Bytes`/`Elements`, the scope guard with rollback, and the passkey-protected constructor.
 
 Try:
 1. Move `Runtime::~Runtime() = default;` above the definition of `Runtime::Impl`. Read the error.
