@@ -62,6 +62,13 @@ def main() -> int:
 
     for w in warnings:
         print("warning:", w)
+    # literate pages: the generated .md must match its .cpp source
+    import literate
+    for src in literate.sources():
+        md = src.with_suffix(".md")
+        if not md.exists() or md.read_text() != literate.render(src):
+            errors.append(f"{md.relative_to(ROOT)}: out of date with {src.name} (run tools/literate.py)")
+
     for e in errors:
         print("error:", e)
     print(f"{len(pages)} pages checked: {len(errors)} errors, {len(warnings)} warnings")

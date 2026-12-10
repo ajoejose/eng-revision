@@ -8,6 +8,7 @@ recall_score: null    # % of Recall questions answered correctly last time (tool
 last_tested: null
 last_verified: null   # for industry facts
 ---
+<!-- Generated from 10-memory-model-and-atomics.cpp by tools/literate.py. Edit 06-cpp/10-memory-model-and-atomics.cpp, not this file. -->
 
 # Memory model and atomics
 
@@ -73,14 +74,17 @@ A memory location is a scalar object or a maximal sequence of adjacent non-zero-
 ### 2. `std::atomic`
 
 ```cpp
-std::atomic<int> n{0};
-n.store(1, std::memory_order_release);
-int v = n.load(std::memory_order_acquire);
-int old = n.exchange(5);                         // seq_cst by default
-n.fetch_add(1, std::memory_order_relaxed);       // also fetch_sub/and/or/xor; fetch_add on floating point since C++20
-int expected = 5;
-bool ok = n.compare_exchange_strong(expected, 6);   // if n == expected: n = 6; else expected = n
-n.wait(6);  n.notify_one();                      // C++20: block until the value changes (futex-like)
+int atomic_api_tour() {
+  std::atomic<int> n{0};
+  n.store(1, std::memory_order_release);
+  int v = n.load(std::memory_order_acquire);
+  int old = n.exchange(5);                            // seq_cst by default
+  n.fetch_add(1, std::memory_order_relaxed);          // also fetch_sub/and/or/xor; floating point since C++20
+  int expected = 6;
+  bool ok = n.compare_exchange_strong(expected, 7);   // n == expected → n = 7; else expected = n
+  n.notify_one();                                     // C++20: wakes a thread blocked in n.wait(old_value)
+  return v + old + ok + n.load();                     // 1 + 1 + 1 + 7
+}
 ```
 
 - Every operation is **atomic** (indivisible), and all threads agree on a single **modification order** per atomic variable, whatever the memory order.
@@ -118,17 +122,61 @@ The three canonical **litmus tests** (all initially 0):
 
 SB is the one that surprises people: even release/acquire allows both loads to read 0, because each store can sit in its core's store buffer while the following load runs. The lab runs SB 100,000 times on x86: relaxed and release/acquire both produce r1 == r2 == 0 a few hundred times; seq_cst never does.
 
+The test as code (it's run 100,000 times per ordering in the lab below):
+
+```cpp
+// x = 1; r1 = y;   ||   y = 1; r2 = x;     Can r1 == r2 == 0 ?
+template <std::memory_order StoreOrder, std::memory_order LoadOrder>
+int store_buffering(int rounds) {
+  std::atomic<int> x{0}, y{0}, start{0}, done{0};
+  int r2 = 0, both_zero = 0;
+  std::thread other([&] {
+    for (int r = 1; r <= rounds; ++r) {
+      while (start.load(std::memory_order_acquire) != r) {}
+      y.store(1, StoreOrder);
+      r2 = x.load(LoadOrder);
+      done.store(r, std::memory_order_release);
+    }
+  });
+  for (int r = 1; r <= rounds; ++r) {
+    x.store(0, std::memory_order_relaxed);
+    y.store(0, std::memory_order_relaxed);
+    start.store(r, std::memory_order_release);
+    x.store(1, StoreOrder);
+    int r1 = y.load(LoadOrder);
+    while (done.load(std::memory_order_acquire) != r) {}
+    if (r1 == 0 && r2 == 0) ++both_zero;
+  }
+  other.join();
+  return both_zero;
+}
+```
+
 ### 5. Fences
 
 `std::atomic_thread_fence(order)` orders the surrounding *relaxed* operations without being attached to one variable:
 
 ```cpp
-// consumer: check many flags cheaply, then one acquire fence before using the data
-if (a.load(relaxed) && b.load(relaxed)) {
-  std::atomic_thread_fence(std::memory_order_acquire);   // pairs with releases on a and b
-  use(data_a, data_b);
-}
+// Producer publishes two buffers with release stores on two flags; the consumer
+// checks both flags with cheap relaxed loads and pays for one acquire fence.
+struct TwoBuffers {
+  int data_a = 0, data_b = 0;
+  std::atomic<bool> a{false}, b{false};
+  void produce() {
+    data_a = 1;  a.store(true, std::memory_order_release);
+    data_b = 2;  b.store(true, std::memory_order_release);
+  }
+  std::optional<int> try_consume() {
+    if (a.load(std::memory_order_relaxed) && b.load(std::memory_order_relaxed)) {
+      std::atomic_thread_fence(std::memory_order_acquire);   // pairs with both releases
+      return data_a + data_b;
+    }
+    return std::nullopt;
+  }
+};
 ```
+
+ThreadSanitizer doesn't model standalone fences (GCC warns with `-Wtsan`), so fence-based code can show false races under TSan; the lab runs this example single-threaded in TSan builds.
 
 A release fence followed by a relaxed store synchronizes with an acquire load (or acquire fence after a relaxed load) that reads that store. Fences are useful to batch the cost of ordering, and they're how kernel and driver code (`smp_rmb`, `smp_wmb`) is mapped to C++. `std::atomic_signal_fence` only restrains the compiler (for signal handlers on the same thread).
 
@@ -139,7 +187,9 @@ A release fence followed by a relaxed store synchronizes with an acquire load (o
 ```cpp
 void atomic_max(std::atomic<int>& a, int v) {
   int cur = a.load(std::memory_order_relaxed);
-  while (cur < v && !a.compare_exchange_weak(cur, v, std::memory_order_relaxed)) {}
+  while (cur < v && !a.compare_exchange_weak(cur, v, std::memory_order_relaxed)) {
+    // on failure, compare_exchange_weak reloaded cur; the loop re-checks it
+  }
 }
 ```
 
@@ -168,10 +218,19 @@ x86 is **TSO** (total store order): the only reordering is a store followed by a
 Coherence works on whole cache lines. If thread 1 writes `a` and thread 2 writes `b` and they share a 64-byte line, each write invalidates the other core's copy and the line ping-pongs. The lab's two relaxed counters take 254 ms in one line and 28 ms on separate lines (9×) on a 2-core VM.
 
 ```cpp
-struct Padded {
-  alignas(64) std::atomic<uint64_t> a{0};
-  alignas(64) std::atomic<uint64_t> b{0};
-};
+constexpr std::size_t kLine = 64;  // std::hardware_destructive_interference_size on x86-64
+
+struct SameLine { std::atomic<std::uint64_t> a{0}, b{0}; };
+struct Padded { alignas(kLine) std::atomic<std::uint64_t> a{0}; alignas(kLine) std::atomic<std::uint64_t> b{0}; };
+template <class Counters>
+double hammer(int iters) {
+  Counters c;
+  auto t0 = std::chrono::steady_clock::now();
+  std::thread t1([&] { for (int i = 0; i < iters; ++i) c.a.fetch_add(1, std::memory_order_relaxed); });
+  std::thread t2([&] { for (int i = 0; i < iters; ++i) c.b.fetch_add(1, std::memory_order_relaxed); });
+  t1.join(); t2.join();
+  return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+}
 ```
 
 Use `std::hardware_destructive_interference_size` where available (GCC warns it may vary between compiler flags, so many projects hard-code 64 or 128). Typical victims: per-thread counters in an array, the head and tail of a queue, a lock next to the data it protects, and `std::vector<std::atomic<int>>` indexed by thread ID.
@@ -183,9 +242,9 @@ class SpinLock {
   std::atomic<bool> locked_{false};
  public:
   void lock() {
-    while (locked_.exchange(true, std::memory_order_acquire))        // try to take it (RMW)
-      while (locked_.load(std::memory_order_relaxed))                // then spin on a read:
-        locked_.wait(true, std::memory_order_relaxed);               // shared line, no traffic
+    while (locked_.exchange(true, std::memory_order_acquire)) {     // try to take it
+      while (locked_.load(std::memory_order_relaxed)) locked_.wait(true, std::memory_order_relaxed);
+    }
   }
   void unlock() { locked_.store(false, std::memory_order_release); locked_.notify_one(); }
 };
@@ -200,35 +259,36 @@ Test-and-test-and-set spins on loads (the line stays shared in every waiter's ca
 ### Running example: SPSC ring between a host thread and a device-polling thread
 
 ```cpp
-template <class T, std::size_t N>              // N a power of two
+template <class T, std::size_t N>
 class SpscRing {
+  static_assert((N & (N - 1)) == 0, "N must be a power of two");
  public:
-  bool push(const T& v) {                                          // producer thread only
-    const std::size_t t = tail_.load(std::memory_order_relaxed);   // we're the only writer of tail
-    if (t - head_cache_ == N) {                                    // full according to our cache?
-      head_cache_ = head_.load(std::memory_order_acquire);         // see the consumer's frees
+  bool push(const T& v) {
+    const std::size_t t = tail_.load(std::memory_order_relaxed);   // only we write tail
+    if (t - head_cache_ == N) {                                    // looks full: refresh
+      head_cache_ = head_.load(std::memory_order_acquire);         // sync with pop's release
       if (t - head_cache_ == N) return false;
     }
-    buf_[t & (N - 1)] = v;                                         // 1. write the slot
-    tail_.store(t + 1, std::memory_order_release);                 // 2. publish it
+    buf_[t & (N - 1)] = v;                                         // write the slot...
+    tail_.store(t + 1, std::memory_order_release);                 // ...then publish it
     return true;
   }
-  std::optional<T> pop() {                                         // consumer thread only
-    const std::size_t h = head_.load(std::memory_order_relaxed);
-    if (h == tail_cache_) {
-      tail_cache_ = tail_.load(std::memory_order_acquire);         // see the producer's writes
+  std::optional<T> pop() {
+    const std::size_t h = head_.load(std::memory_order_relaxed);   // only we write head
+    if (h == tail_cache_) {                                        // looks empty: refresh
+      tail_cache_ = tail_.load(std::memory_order_acquire);         // sync with push's release
       if (h == tail_cache_) return std::nullopt;
     }
-    T v = buf_[h & (N - 1)];                                       // 1. read the slot
-    head_.store(h + 1, std::memory_order_release);                 // 2. hand it back
+    T v = buf_[h & (N - 1)];                                       // read the slot...
+    head_.store(h + 1, std::memory_order_release);                 // ...then free it
     return v;
   }
  private:
-  alignas(64) std::atomic<std::size_t> head_{0};   // consumer-owned
-  alignas(64) std::size_t tail_cache_ = 0;         // consumer's private copy of tail
-  alignas(64) std::atomic<std::size_t> tail_{0};   // producer-owned
-  alignas(64) std::size_t head_cache_ = 0;         // producer's private copy of head
-  alignas(64) T buf_[N];
+  alignas(kLine) std::atomic<std::size_t> head_{0};   // written by consumer
+  alignas(kLine) std::size_t tail_cache_ = 0;         // consumer's private copy of tail
+  alignas(kLine) std::atomic<std::size_t> tail_{0};   // written by producer
+  alignas(kLine) std::size_t head_cache_ = 0;         // producer's private copy of head
+  alignas(kLine) T buf_[N];
 };
 ```
 
@@ -295,7 +355,13 @@ Prompts:
 
 ## Lab
 
-[`labs/cpp/10_memory_model.cpp`](../labs/cpp/10_memory_model.cpp): message passing, the SPSC ring above, a relaxed counter and a CAS-loop `atomic_max` across 4 threads, the TTAS spinlock with `wait`/`notify`, the store-buffering litmus test in three orderings, `atomic_ref`, and a false-sharing benchmark. Build it with `-DLAB_SANITIZE=thread` too: it must stay TSan-clean.
+**This page is the lab.** It's generated from [`10-memory-model-and-atomics.cpp`](10-memory-model-and-atomics.cpp), and every code block above is compiled and tested from that file. Its hidden `main()` checks the atomic API, publishes data with relaxed flags plus one acquire fence, pushes 2 M items through the SPSC ring, runs a relaxed counter and the CAS-loop `atomic_max` across 4 threads, protects a counter with the spinlock, runs the store-buffering test 100,000 times per ordering, uses `atomic_ref`, and measures false sharing.
+
+```bash
+g++ -std=c++23 -O2 -pthread 06-cpp/10-memory-model-and-atomics.cpp -latomic && ./a.out
+# or with everything else: cd labs && cmake -B build && cmake --build build && ctest --test-dir build -R memory
+cmake -B build-tsan -DLAB_SANITIZE=thread   # it must stay TSan-clean
+```
 
 Predict before running:
 1. Change the producer's `tail_.store` to `relaxed`. Will the x86 run fail? Will TSan complain?

@@ -5,7 +5,7 @@ One self-checking program per page of [06-cpp](../../06-cpp/README.md). Each pri
 ```bash
 cd labs
 cmake -B build && cmake --build build -j && ctest --test-dir build -R cpp_ --output-on-failure
-./build/cpp/cpp_10_memory_model                      # run one lab and read its output
+./build/cpp/cpp_10_memory_model_and_atomics          # run one lab and read its output
 
 # with sanitizers (do this regularly)
 cmake -B build-asan -DLAB_SANITIZE=address,undefined && cmake --build build-asan -j && ctest --test-dir build-asan -R cpp_
@@ -28,7 +28,7 @@ Requirements: GCC 13+ (reference compiler) or Clang 17+, C++23 mode, CMake 3.20+
 | [07_lambdas](07_lambdas.cpp) | [07](../../06-cpp/07-lambdas.md) | closures as classes, captures, `mutable`, init-capture, `[this]` vs `[*this]`, `std::function` allocations |
 | [08_templates](08_templates.cpp) | [08](../../06-cpp/08-templates-and-generic-code.md) | overloading vs specialisation, SFINAE/`if constexpr`/concepts, subsumption, folds, CRTP, two-phase lookup, a templated micro-kernel |
 | [09_compile_time](09_compile_time.cpp) | [09](../../06-cpp/09-compile-time-programming.md) | constexpr by standard, constexpr `vector`/`string`, `consteval` hashes, `if consteval`, LUTs, tile budgets |
-| [10_memory_model](10_memory_model.cpp) | [10](../../06-cpp/10-memory-model-and-atomics.md) | message passing, SPSC ring (2 M items), CAS loop, TTAS spinlock, store-buffering litmus test, false sharing (≈9×) |
+| [10-memory-model-and-atomics.cpp](../../06-cpp/10-memory-model-and-atomics.cpp) (literate) | [10](../../06-cpp/10-memory-model-and-atomics.md) | message passing, SPSC ring (2 M items), CAS loop, TTAS spinlock, store-buffering litmus test, false sharing (≈9×) |
 | [11_concurrency](11_concurrency.cpp) | [11](../../06-cpp/11-concurrency-library.md) | `jthread` + stop tokens, `scoped_lock`, blocking queue, thread pool with futures, latch/barrier/semaphore |
 | [12_stl_internals](12_stl_internals.cpp) | [12](../../06-cpp/12-stl-internals.md) | `MiniVec`, growth and invalidation, rehash with stable references, `map` traps, SSO, PMR with zero heap allocations |
 | [13_modern_library](13_modern_library.cpp) | [13](../../06-cpp/13-modern-library.md) | `optional`, `variant`/`visit`, `span`, 2-D views, ranges, `format`, `<bit>`, bf16 rounding |
@@ -36,5 +36,7 @@ Requirements: GCC 13+ (reference compiler) or Clang 17+, C++23 mode, CMake 3.20+
 | [15_idioms](15_idioms.cpp) | [15](../../06-cpp/15-idioms.md) | pimpl, type erasure with SBO, policies, strong types, scope guard, passkey |
 | [16_coroutines](16_coroutines.cpp) | [16](../../06-cpp/16-coroutines-and-modules.md) | generator, task with symmetric transfer, event-loop-resumed "DMA" awaiter, frame elision |
 | [17_feature_report](17_feature_report.cpp) | [17](../../06-cpp/17-standards-cpp11-to-cpp26.md) | which C++20/23/26 features your compiler and library really provide |
+
+**Literate pages (prototype).** Page 10 is written as one C++ file, [`06-cpp/10-memory-model-and-atomics.cpp`](../../06-cpp/10-memory-model-and-atomics.cpp): `//!` lines are the page's markdown, code between them is shown on the page *and* compiled, `//@ hide` … `//@ show` keeps includes and the test `main()` off the page. `python3 tools/literate.py` regenerates the `.md` (never edit it by hand), and `tools/check.py` fails if it's stale. CMake picks up `06-cpp/NN-*.cpp` automatically, so the page runs in `ctest` like the other labs.
 
 How to use them: read the page, answer the lab's "predict before running" questions on the page, then run the lab and explain every line of output. Change one thing at a time (remove a `noexcept`, an `alignas`, a `std::move`) and predict the new output before rebuilding.

@@ -13,7 +13,22 @@ from __future__ import annotations
 import argparse
 import re
 
+import os
+
 from common import ROOT, is_placeholder, load_curriculum, p0_block, recall_lines
+
+LINK = re.compile(r"\]\(([^)#\s]+)")
+
+
+def relink(box: str, page_dir, out_dir) -> str:
+    """Rewrite relative links in a page's box so they resolve from the crash book's folder."""
+    def fix(m: re.Match) -> str:
+        target = m.group(1)
+        if re.match(r"^[a-z]+:", target) or target.startswith("/"):
+            return m.group(0)
+        resolved = os.path.normpath(os.path.join(page_dir, target))
+        return "](" + os.path.relpath(resolved, out_dir)
+    return LINK.sub(fix, box)
 
 # Crash order: what to revise first. Domain sections lead, foundations follow.
 SECTION_ORDER = ["18-interview", "15-kernels-hpc", "11-accelerators", "12-parallel-programming",
@@ -64,7 +79,7 @@ def main() -> None:
             out.append("")
     out += ["## Part 2 — 2-minute notes and answers", ""]
     for p, text, box in ready:
-        out += [f"### {p.title}", f"<sub>[{p.rel}](../{p.rel})</sub>", "", box, ""]
+        out += [f"### {p.title}", f"<sub>[{p.rel}](../{p.rel})</sub>", "", relink(box, p.path.parent, ROOT / "00-crash"), ""]
         rl = [(q, ans) for q, ans in recall_lines(text) if not is_placeholder(q)]
         if rl:
             out.append("**Recall answers**")

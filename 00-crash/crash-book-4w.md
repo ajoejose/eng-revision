@@ -3805,7 +3805,7 @@ How to use: answer every question in Part 1 out loud first. Then check Part 2. R
 
 **TL;DR**
 - **Exceptions** separate the error path from the normal path. With table-based ("zero-cost") unwinding, the non-throwing path has no extra instructions; throwing costs microseconds and grows with stack depth.
-- Unwinding runs the destructors of every fully constructed object, so with [RAII](03-classes-and-raii.md) nothing leaks. **Catch by `const&`**: catching by value slices and copies.
+- Unwinding runs the destructors of every fully constructed object, so with [RAII](../06-cpp/03-classes-and-raii.md) nothing leaks. **Catch by `const&`**: catching by value slices and copies.
 - Three **exception-safety guarantees**: *basic* (no leaks, object still valid), *strong* (commit or roll back, usually copy-and-swap), *nothrow* (never fails: destructors, swaps, moves).
 - **`noexcept`** is a promise: if an exception escapes, `std::terminate`. It also changes behaviour: `std::vector` only moves elements on growth if the move constructor is `noexcept`; otherwise it copies.
 - Without exceptions: `std::optional<T>` (maybe a value), `std::expected<T, E>` (C++23, value or error, with `and_then`/`transform`), `std::error_code`, `[[nodiscard]]`. LLVM/MLIR, Google and most embedded code ban exceptions.
@@ -4001,7 +4001,7 @@ How to use: answer every question in Part 1 out loud first. Then check Part 2. R
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
-1. *What does the compiler generate for `[k, &sum](int x) { sum += x * k; }`?* — A class with members `int k; int& sum;`, a constructor that initialises them, and `void operator()(int x) const { sum += x * k; }`. The lambda expression creates an object of that class.
+1. *What does the compiler generate for `[k, &sum](../06-cpp/int x) { sum += x * k; }`?* — A class with members `int k; int& sum;`, a constructor that initialises them, and `void operator()(int x) const { sum += x * k; }`. The lambda expression creates an object of that class.
 2. *When is `[&]` dangerous?* — When the lambda outlives the scope: stored in a member or container, returned, or run on another thread or later (async callbacks, `std::thread` without join). Capture by value, or move ownership in with init-capture.
 3. *When should you avoid std::function?* — In hot paths: it can allocate, it adds an indirect call and prevents inlining. Use a template parameter or `auto` parameter when the callable is used during the call; `function_ref` for a non-owning type-erased callback; `std::function`/`move_only_function` only when you must store it.
 
@@ -4199,7 +4199,7 @@ How to use: answer every question in Part 1 out loud first. Then check Part 2. R
 <sub>[06-cpp/13-modern-library.md](../06-cpp/13-modern-library.md)</sub>
 
 **TL;DR**
-- **Vocabulary types** say what a value means: `optional<T>` (maybe a T), `expected<T, E>` (a T or an error, [error handling](02-error-handling.md)), `variant<Ts...>` (exactly one of several types, a type-safe union), `any` (anything, type-erased).
+- **Vocabulary types** say what a value means: `optional<T>` (maybe a T), `expected<T, E>` (a T or an error, [error handling](../06-cpp/02-error-handling.md)), `variant<Ts...>` (exactly one of several types, a type-safe union), `any` (anything, type-erased).
 - **Views** don't own: `string_view` (chars), `span<T>` (contiguous elements; static or dynamic extent), `mdspan` (C++23, a multidimensional view with extents and a **layout policy**: row-major, column-major or strided). They're cheap to pass by value and dangle if the owner dies.
 - **Ranges** (C++20): algorithms take whole ranges and **projections** (`ranges::sort(v, {}, &K::ms)`); **views** compose lazily: `iota(1, 100) | filter(even) | transform(square) | take(4)` computes only 4 results. C++23 adds `zip`, `enumerate`, `chunk`, `slide`, `stride`, `ranges::to`.
 - **`std::format`** (C++20) / **`std::print`** (C++23): type-safe, compile-time-checked Python-style formatting, faster than iostreams.

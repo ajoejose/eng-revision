@@ -9,8 +9,12 @@ find_package(Threads REQUIRED)
 find_library(LIBATOMIC NAMES atomic libatomic.so.1)
 
 file(GLOB CPP_LABS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/[0-9][0-9]_*.cpp)
-foreach(src ${CPP_LABS})
+# Literate pages: 06-cpp/NN-*.cpp are both the notes and the lab (tools/literate.py
+# generates the .md from them), so they build and run like any other lab.
+file(GLOB CPP_PAGES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../../06-cpp/[0-9][0-9]-*.cpp)
+foreach(src ${CPP_LABS} ${CPP_PAGES})
   get_filename_component(name ${src} NAME_WE)
+  string(REPLACE "-" "_" name ${name})
   add_executable(cpp_${name} ${src})
   set_target_properties(cpp_${name} PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
   target_compile_options(cpp_${name} PRIVATE -Wall -Wextra -O2 -g)

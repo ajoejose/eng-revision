@@ -2560,7 +2560,7 @@ How to use: answer every question in Part 1 out loud first. Then check Part 2. R
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
-1. *What does the compiler generate for `[k, &sum](int x) { sum += x * k; }`?* — A class with members `int k; int& sum;`, a constructor that initialises them, and `void operator()(int x) const { sum += x * k; }`. The lambda expression creates an object of that class.
+1. *What does the compiler generate for `[k, &sum](../06-cpp/int x) { sum += x * k; }`?* — A class with members `int k; int& sum;`, a constructor that initialises them, and `void operator()(int x) const { sum += x * k; }`. The lambda expression creates an object of that class.
 2. *When is `[&]` dangerous?* — When the lambda outlives the scope: stored in a member or container, returned, or run on another thread or later (async callbacks, `std::thread` without join). Capture by value, or move ownership in with init-capture.
 3. *When should you avoid std::function?* — In hot paths: it can allocate, it adds an indirect call and prevents inlining. Use a template parameter or `auto` parameter when the callable is used during the call; `function_ref` for a non-owning type-erased callback; `std::function`/`move_only_function` only when you must store it.
 
