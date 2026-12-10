@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Atomics and synchronisation
 
-> **Prereqs:** [processes and threads](02-processes-and-threads.md), [coherence and consistency](../02-computer-architecture/07-coherence-and-consistency.md) · **Home of:** synchronisation primitives (OS view) · **Used by:** [deadlocks](05-deadlocks.md), [C++ concurrency library](../06-cpp/10-concurrency-library.md), [RTOS](12-rtos.md)
+> **Prereqs:** [processes and threads](02-processes-and-threads.md), [coherence and consistency](../02-computer-architecture/07-coherence-and-consistency.md) · **Home of:** synchronisation primitives (OS view) · **Used by:** [deadlocks](05-deadlocks.md), [C++ concurrency library](../06-cpp/11-concurrency-library.md), [RTOS](12-rtos.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->

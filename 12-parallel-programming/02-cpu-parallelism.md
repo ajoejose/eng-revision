@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # CPU parallelism
 
-> **Prereqs:** [models overview](01-models-overview.md), [concurrency library](../06-cpp/10-concurrency-library.md), [SIMD and vector](../02-computer-architecture/09-simd-and-vector.md) · **Home of:** CPU parallel programming · **Used by:** [GEMM: naive to peak](../15-kernels-hpc/12-gemm-naive-to-peak.md)
+> **Prereqs:** [models overview](01-models-overview.md), [concurrency library](../06-cpp/11-concurrency-library.md), [SIMD and vector](../02-computer-architecture/09-simd-and-vector.md) · **Home of:** CPU parallel programming · **Used by:** [GEMM: naive to peak](../15-kernels-hpc/12-gemm-naive-to-peak.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->

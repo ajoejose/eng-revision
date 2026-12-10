@@ -13,7 +13,7 @@
 
 ## 1. Scope: two tiers, three layers
 
-**189 pages: 81 core, 108 brief.**
+**190 pages: 82 core, 108 brief.**
 
 | Tier | What it gets | Used for |
 |---|---|---|
@@ -30,7 +30,7 @@ Every page, core or brief, has the same three layers:
 
 **Crash and depth don't duplicate each other.** `tools/build_crash.py` pulls the ⚡ boxes for a chosen path
 (`72h` / `1w` / `4w`) and role (`compiler` / `kernel` / `runtime`) into one quiz-format crash book. Each page's
-`crash:` tag in the curriculum says which path it belongs to: 29 pages in 72h, 90 in 1w, 161 in 4w.
+`crash:` tag in the curriculum says which path it belongs to: 30 pages in 72h, 91 in 1w, 162 in 4w.
 
 ---
 
@@ -179,6 +179,7 @@ Review time per page: core ≈ 45 min, brief ≈ 15 min, ⚡ box alone ≈ 5 min
 
 - [x] **Fact check (Dec 2026):** all *(verify)* markers resolved against vendor datasheets and official docs; hardware table in `00-crash/numbers.md` rebuilt.
 - [x] **Drafted:** all 189 pages written in full: 81 core and 108 brief (Dec 2026).
+- [x] **06 C++ rewritten in depth** (Dec 2026): every page expanded (P2 sections filled, code-reading Recall), new core page [smart pointers and ownership](06-cpp/05-smart-pointers-and-ownership.md) (pages 05–16 renumbered to 06–17), and [`labs/cpp`](labs/cpp/README.md): one self-checking, sanitizer-clean lab per page plus UB demos.
 - [ ] **Pass 2 review:** my own read-through of each page (status draft → reviewed), rewriting in my own voice and recording recall scores with `tools/quiz.py`.
 Build order differs from reading order on purpose: the most valuable sections first.
 
@@ -270,7 +271,7 @@ GPU access: Colab or cloud spot instances ([08/08](08-build-and-codebases/08-get
 
 | Decision | Default used |
 |---|---|
-| Scope | tiered: 81 core + 108 brief |
+| Scope | tiered: 82 core + 108 brief |
 | Hours | 10–12 h/week |
 | Public at first | only `reviewed` pages; everything else stays on `wip` |
 | Target companies | not chosen yet — company tracks wait in the private repo |

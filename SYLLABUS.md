@@ -2,7 +2,7 @@
 
 Generated from `curriculum.yaml` by `tools/scaffold.py`. Edit the YAML, not this file.
 
-**189 pages:** 81 core (full depth) · 108 brief (2-minute box + basics)
+**190 pages:** 82 core (full depth) · 108 brief (2-minute box + basics)
 
 ## Part A — The machine
 
@@ -74,24 +74,25 @@ Generated from `curriculum.yaml` by `tools/scaffold.py`. Edit the YAML, not this
 
 ## Part B — Programming
 
-### [C++](06-cpp/README.md) — 7 core, 9 brief
+### [C++](06-cpp/README.md) — 8 core, 9 brief
 
 - [Language core](06-cpp/01-language-core.md) · brief · crash 4w
 - [Error handling](06-cpp/02-error-handling.md) · brief · crash 4w
 - [Classes and RAII](06-cpp/03-classes-and-raii.md) · **core** · crash 72h
 - [Value categories and move semantics](06-cpp/04-value-categories-and-move.md) · **core** · crash 72h
-- [Object model and ABI](06-cpp/05-object-model-and-abi.md) · **core** · crash 1w
-- [Lambdas and functional style](06-cpp/06-lambdas.md) · brief · crash 1w
-- [Templates and generic code](06-cpp/07-templates-and-generic-code.md) · **core** · crash 1w
-- [Compile-time programming](06-cpp/08-compile-time-programming.md) · brief · crash 4w
-- [Memory model and atomics](06-cpp/09-memory-model-and-atomics.md) · **core** · crash 72h
-- [Concurrency library](06-cpp/10-concurrency-library.md) · brief · crash 1w
-- [STL internals](06-cpp/11-stl-internals.md) · **core** · crash 1w
-- [Modern library types](06-cpp/12-modern-library.md) · brief · crash 4w
-- [Undefined behaviour and performance](06-cpp/13-undefined-behaviour-and-performance.md) · **core** · crash 72h
-- [Idioms](06-cpp/14-idioms.md) · brief · crash 4w
-- [Coroutines and modules](06-cpp/15-coroutines-and-modules.md) · brief
-- [What each standard added (C++11 → C++26)](06-cpp/16-standards-cpp11-to-cpp26.md) · brief · crash 4w
+- [Smart pointers and ownership](06-cpp/05-smart-pointers-and-ownership.md) · **core** · crash 72h
+- [Object model and ABI](06-cpp/06-object-model-and-abi.md) · **core** · crash 1w
+- [Lambdas and functional style](06-cpp/07-lambdas.md) · brief · crash 1w
+- [Templates and generic code](06-cpp/08-templates-and-generic-code.md) · **core** · crash 1w
+- [Compile-time programming](06-cpp/09-compile-time-programming.md) · brief · crash 4w
+- [Memory model and atomics](06-cpp/10-memory-model-and-atomics.md) · **core** · crash 72h
+- [Concurrency library](06-cpp/11-concurrency-library.md) · brief · crash 1w
+- [STL internals](06-cpp/12-stl-internals.md) · **core** · crash 1w
+- [Modern library types](06-cpp/13-modern-library.md) · brief · crash 4w
+- [Undefined behaviour and performance](06-cpp/14-undefined-behaviour-and-performance.md) · **core** · crash 72h
+- [Idioms](06-cpp/15-idioms.md) · brief · crash 4w
+- [Coroutines and modules](06-cpp/16-coroutines-and-modules.md) · brief
+- [What each standard added (C++11 → C++26)](06-cpp/17-standards-cpp11-to-cpp26.md) · brief · crash 4w
 
 ### [Data structures and algorithms](07-dsa/README.md) — 6 core, 9 brief
 

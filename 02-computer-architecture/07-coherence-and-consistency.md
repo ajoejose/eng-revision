@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Coherence and memory consistency
 
-> **Prereqs:** [caches](05-caches.md) · **Home of:** hardware cache coherence and memory consistency · **Used by:** [C++ memory model](../06-cpp/09-memory-model-and-atomics.md), [atomics and synchronisation](../03-os/04-atomics-and-synchronization.md)
+> **Prereqs:** [caches](05-caches.md) · **Home of:** hardware cache coherence and memory consistency · **Used by:** [C++ memory model](../06-cpp/10-memory-model-and-atomics.md), [atomics and synchronisation](../03-os/04-atomics-and-synchronization.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
@@ -68,7 +68,7 @@ Cores put stores in a buffer and continue; other cores see them later. Loads can
 - **ARMv8 (other-multi-copy-atomic) and RISC-V RVWMO:** loads and stores may reorder unless ordered by dependencies, acquire/release instructions or barriers.
 
 ### 5. Fences and ordered instructions
-x86: `mfence`, locked instructions (`xchg`, `lock add`). ARMv8: `dmb`, `dsb`, `ldar`/`stlr`. RISC-V: `fence`, `.aq`/`.rl`. C++ atomics map onto these ([memory model](../06-cpp/09-memory-model-and-atomics.md)).
+x86: `mfence`, locked instructions (`xchg`, `lock add`). ARMv8: `dmb`, `dsb`, `ldar`/`stlr`. RISC-V: `fence`, `.aq`/`.rl`. C++ atomics map onto these ([memory model](../06-cpp/10-memory-model-and-atomics.md)).
 
 ### Running example
 A host thread fills a command buffer, then writes a "ready" index read by a runtime thread on another core. On x86 a plain store order happens to work (but is still a C++ data race without atomics); on ARM the runtime may see the new index before the commands. Release/acquire atomics fix it on both.

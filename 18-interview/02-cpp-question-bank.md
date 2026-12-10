@@ -20,7 +20,7 @@ last_verified: null   # for industry facts
 - Answer with a definition, a tiny example and a pitfall; the topic pages have the details.
 - Common prompts: implement a smart pointer, a thread-safe queue, a vector, an LRU cache; explain vtables; find the bug in a snippet.
 - Be ready to discuss performance: copies, allocations, cache-friendliness, inlining.
-- Know which standard added what ([06/16](../06-cpp/16-standards-cpp11-to-cpp26.md)).
+- Know which standard added what ([06/17](../06-cpp/17-standards-cpp11-to-cpp26.md)).
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
@@ -42,7 +42,7 @@ Compiler, kernel and runtime roles almost always include a C++ deep dive. Questi
 Answer every C++ question in three beats: **definition → tiny example → pitfall or cost.** Then stop and let them probe.
 
 ## Core concepts
-**Object lifetime and RAII** ([03](../06-cpp/03-classes-and-raii.md))
+**Object lifetime, RAII and ownership** ([03](../06-cpp/03-classes-and-raii.md), [05](../06-cpp/05-smart-pointers-and-ownership.md))
 - Rule of 0/3/5? When do you write a destructor?
 - Implement `unique_ptr` (move-only, deleter) and a simple `shared_ptr` (control block, atomic count).
 - What happens if a constructor throws?
@@ -52,21 +52,21 @@ Answer every C++ question in three beats: **definition → tiny example → pitf
 - Why mark move constructors `noexcept`? (vector reallocation uses move only if it can't throw.)
 - Guaranteed copy elision (C++17).
 
-**Object model and ABI** ([05](../06-cpp/05-object-model-and-abi.md))
+**Object model and ABI** ([06](../06-cpp/06-object-model-and-abi.md))
 - How virtual dispatch works (vptr, vtable); cost; object size with/without virtuals.
 - Why virtual destructors; object slicing; multiple inheritance layout.
 
-**Templates** ([07](../06-cpp/07-templates-and-generic-code.md), [08](../06-cpp/08-compile-time-programming.md))
+**Templates** ([08](../06-cpp/08-templates-and-generic-code.md), [09](../06-cpp/09-compile-time-programming.md))
 - SFINAE vs concepts; CRTP; variadic templates and fold expressions; `if constexpr`.
 
-**Concurrency** ([09](../06-cpp/09-memory-model-and-atomics.md), [10](../06-cpp/10-concurrency-library.md))
+**Concurrency** ([10](../06-cpp/10-memory-model-and-atomics.md), [11](../06-cpp/11-concurrency-library.md))
 - Thread-safe queue with mutex and condition variable.
 - acquire/release vs seq_cst; what a data race is; false sharing.
 
-**STL** ([11](../06-cpp/11-stl-internals.md))
+**STL** ([12](../06-cpp/12-stl-internals.md))
 - vector growth and iterator invalidation; `unordered_map` internals; `map` as red-black tree; `emplace_back` vs `push_back`.
 
-**UB and performance** ([13](../06-cpp/13-undefined-behaviour-and-performance.md))
+**UB and performance** ([14](../06-cpp/14-undefined-behaviour-and-performance.md))
 - Find the bug: signed overflow in a loop, strict aliasing via casts, dangling `string_view`, uninitialised reads.
 - Why UB lets the compiler optimise; `-fsanitize=address,undefined`.
 

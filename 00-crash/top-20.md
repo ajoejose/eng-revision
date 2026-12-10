@@ -32,8 +32,8 @@ For ML compiler, kernel and performance roles. Practise each as a **90-second sp
 ### C++ and systems
 14. **Explain move semantics. When does `std::move` not move?**
    <details><summary>Outline</summary>`std::move` is a cast to an rvalue; the move happens only if a move constructor/assignment is chosen. It copies for const objects, for types without move operations, and the moved-from object stays valid but unspecified. → [06/04](../06-cpp/04-value-categories-and-move.md)</details>
-15. **Explain the C++ memory model: acquire/release vs seq_cst.** → [06/09](../06-cpp/09-memory-model-and-atomics.md)
-16. **Name common undefined behaviour and why compilers exploit it.** → [06/13](../06-cpp/13-undefined-behaviour-and-performance.md)
+15. **Explain the C++ memory model: acquire/release vs seq_cst.** → [06/10](../06-cpp/10-memory-model-and-atomics.md)
+16. **Name common undefined behaviour and why compilers exploit it.** → [06/14](../06-cpp/14-undefined-behaviour-and-performance.md)
 17. **What happens on a cache miss? On a page fault?** → [02/05](../02-computer-architecture/05-caches.md), [03/07](../03-os/07-virtual-memory.md)
 18. **How does a user-space runtime get data to an accelerator?**
    <details><summary>Outline</summary>Allocate pinned or device-visible buffers, map them via the driver (ioctl/mmap), program DMA descriptors, submit a command, wait on a fence or interrupt. IOMMU translates device addresses. → [03/11](../03-os/11-device-drivers.md)</details>

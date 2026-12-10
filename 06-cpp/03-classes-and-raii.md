@@ -11,22 +11,26 @@ last_verified: null   # for industry facts
 
 # Classes and RAII
 
-> **Prereqs:** [language core](01-language-core.md), [error handling](02-error-handling.md) · **Home of:** RAII, special member functions, rule of 0/3/5 · **Used by:** [value categories and move](04-value-categories-and-move.md), [object model](05-object-model-and-abi.md)
+> **Prereqs:** [language core](01-language-core.md), [error handling](02-error-handling.md) · **Home of:** RAII, special member functions and when they're generated, rule of 0/3/5, copy-and-swap, operator overloading and `<=>`, inheritance, virtual functions, multiple and virtual inheritance, `dynamic_cast` · **Used by:** [value categories and move](04-value-categories-and-move.md), [smart pointers](05-smart-pointers-and-ownership.md), [object model](06-object-model-and-abi.md), [idioms](15-idioms.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
 **TL;DR**
-- **RAII**: acquire a resource in a constructor, release it in the destructor. Destructors run on every exit path, including exceptions, so cleanup can't be forgotten.
-- Six special members: default ctor, destructor, copy ctor, copy assignment, move ctor, move assignment. The compiler may generate them.
-- **Rule of 0**: hold resources only in RAII members (unique_ptr, vector) and declare none of the special members. **Rule of 5**: if you manage a resource by hand, define all five.
-- Give a polymorphic base class a **virtual destructor**, or deleting a derived object through a base pointer is undefined behaviour.
-- Virtual calls dispatch through a vtable at runtime; inside constructors and destructors they dispatch to the class currently being built or destroyed.
+- **RAII**: acquire a resource in a constructor, release it in the destructor. Destructors run on every exit path, including exceptions, so cleanup can't be forgotten. Locks, files, heap memory, device buffers and DMA channels should all be RAII objects.
+- Six **special members**: default ctor, destructor, copy ctor, copy assignment, move ctor, move assignment. **Declaring a destructor or a copy operation silently removes the implicit moves** (moves then fall back to copies); declaring a move operation deletes the implicit copies.
+- **Rule of 0**: hold resources only in RAII members and declare no special members. **Rule of 5**: if you manage a resource by hand, write all five (copy may be `= delete`).
+- A polymorphic base needs a **public virtual destructor** (or a protected non-virtual one); otherwise `delete base_ptr` on a derived object is undefined behaviour.
+- In constructors and destructors, virtual calls dispatch to the class **currently being built or destroyed**, not the most-derived override. Default arguments of virtual functions come from the **static** type.
+
+**Must-know rules**
+- Members are initialised in **declaration order**, whatever order the initialiser list says; destroyed in reverse.
+- If a constructor throws, already-built members and bases are destroyed; the object's destructor does **not** run.
 
 <details><summary><b>Top 3 questions</b> (answer out loud before opening)</summary>
 
-1. *What is RAII and why is it exception-safe?* — Resource lifetime is tied to an object's lifetime. When an exception unwinds the stack, destructors of fully constructed objects run, so resources are released without explicit cleanup code.
-2. *Explain the rule of 0, 3 and 5.* — Rule of 0: let members manage resources and declare no special members. Rule of 3 (pre-C++11): if you need a destructor, copy ctor or copy assignment, you need all three. Rule of 5: add move ctor and move assignment.
-3. *Why does a base class need a virtual destructor?* — Deleting a derived object through a base pointer calls only the base destructor otherwise, which is undefined behaviour and usually leaks the derived part.
+1. *What is RAII and why is it exception-safe?* — Resource lifetime is tied to an object's lifetime. When an exception unwinds the stack, destructors of fully constructed objects run, so every resource acquired so far is released without explicit cleanup code. It also handles early returns and `break`s.
+2. *Write a move-only RAII wrapper for a device buffer.* — Constructor allocates; destructor frees if non-null; copy constructor and copy assignment `= delete`; move constructor steals the pointer with `std::exchange(o.ptr_, nullptr)`; move assignment frees its own buffer, steals, handles self-move; both moves `noexcept`. (Code below.)
+3. *Why does a base class need a virtual destructor?* — `delete` through a `Base*` calls the destructor of the static type unless it's virtual. For a `Derived` object that's undefined behaviour: in practice the derived part is never destroyed (leaks its resources) and the wrong size may be passed to `operator delete`.
 
 </details>
 <!-- p0:end -->
@@ -35,90 +39,338 @@ last_verified: null   # for industry facts
 
 ## Why it exists
 
-Resources (memory, files, locks, device buffers, DMA channels) must be released exactly once, on every path, including early returns and exceptions. Manual cleanup gets this wrong. RAII ties a resource's lifetime to an object's lifetime, so the compiler guarantees cleanup. It's the foundation of idiomatic C++ and the first thing C++ interviews probe.
+Resources (memory, files, sockets, locks, device buffers, DMA channels, profiling counters) must be released exactly once, on every path through the code: normal return, early return, `break`, and exceptions. Hand-written cleanup gets this wrong as soon as a function has more than one exit, and C's `goto cleanup` pattern doesn't compose. C++ solves it with deterministic destructors: tie the resource to an object and the compiler guarantees release when the object's scope ends. Classes also enforce **invariants** (a buffer's size always matches its allocation) by controlling every way an object is created, copied, moved and destroyed. This is the foundation of idiomatic C++ and the first thing C++ interviews probe.
 
 ## Mental model
 
-A hotel key card that deactivates when you check out. You don't have to remember to return access; leaving (the object's destructor running at the end of its scope) does it automatically, whatever route you take out of the building.
+A hotel key card that deactivates when you check out. You don't have to remember to return access; leaving the hotel (the object's scope ending) does it automatically, by whichever exit you take.
 
-```cpp
-class DeviceBuffer {                       // RAII wrapper for an accelerator buffer
- public:
-  explicit DeviceBuffer(size_t bytes) : ptr_(dev_alloc(bytes)), size_(bytes) {}
-  ~DeviceBuffer() { if (ptr_) dev_free(ptr_); }          // release exactly once
-  DeviceBuffer(const DeviceBuffer&) = delete;            // no accidental double free
-  DeviceBuffer& operator=(const DeviceBuffer&) = delete;
-  DeviceBuffer(DeviceBuffer&& o) noexcept : ptr_(std::exchange(o.ptr_, nullptr)), size_(o.size_) {}
-  DeviceBuffer& operator=(DeviceBuffer&& o) noexcept {
-    if (this != &o) { if (ptr_) dev_free(ptr_); ptr_ = std::exchange(o.ptr_, nullptr); size_ = o.size_; }
-    return *this;
-  }
- private:
-  void* ptr_; size_t size_;
-};
+```
+ scope {                                   on any exit (return, break, throw)
+   DeviceBuffer a(1 MB);   ── acquire ──►    ~c()  release
+   DeviceBuffer b(1 MB);   ── acquire ──►    ~b()  release      reverse order
+   DeviceBuffer c(1 MB);   ── throws! ──►    (c never existed: no ~c)
+ }                                           ~a()  release
 ```
 
-**Where the analogy breaks:** objects can be moved: ownership of the key card can pass to someone else, leaving the original holder with nothing to deactivate.
+**Where the analogy breaks:** objects can be moved. Ownership of the key card passes to someone else, and the original holder is left with nothing to deactivate. That's why a moved-from RAII object must be in a state whose destructor does nothing.
 
 ## Core concepts
 
-### 1. Constructors, destructors and lifetime
-Construction acquires and establishes invariants; the destructor releases. Destructors of fully constructed objects run in reverse order of construction when a scope ends, normally or by exception. Members are destroyed in reverse declaration order, then bases.
+### 1. Classes, invariants and construction
 
-### 2. The special member functions
-Default constructor, destructor, copy constructor, copy assignment, move constructor, move assignment. The compiler generates them under rules: declaring a destructor or copy operation suppresses the implicit move operations; declaring a move operation deletes the implicit copies.
+A class bundles data with the operations that keep it valid. `struct` and `class` differ only in default access (public vs private). Convention: `struct` for passive data with no invariants, `class` when members are private and functions maintain an invariant.
 
-### 3. Rule of 0, 3 and 5
-- **Rule of 0 (preferred):** hold resources only through RAII members (`std::unique_ptr`, `std::vector`, your wrappers) and declare none of the special members.
-- **Rule of 3 (pre-C++11):** if you define a destructor, copy constructor or copy assignment, you probably need all three.
-- **Rule of 5:** add move constructor and move assignment, marked `noexcept`.
+```cpp
+class Tile {
+ public:
+  explicit Tile(int rows, int cols)          // explicit: no implicit int→Tile
+      : rows_(rows), cols_(cols), data_(rows * cols) {
+    if (rows <= 0 || cols <= 0) throw std::invalid_argument("empty tile");
+  }
+  Tile() : Tile(16, 16) {}                   // delegating constructor
+  int size() const { return rows_ * cols_; }  // const: doesn't change the object
+ private:
+  int rows_, cols_;
+  std::vector<float> data_;
+  int version_ = 0;                          // default member initialiser
+};
+```
 
-### 4. Inheritance and virtual functions
-Virtual functions dispatch on the dynamic type via the vtable ([object model](05-object-model-and-abi.md)). Polymorphic bases need a **virtual destructor**; otherwise deleting a derived object through a base pointer is undefined behaviour. Mark overrides with `override`; prevent further overriding with `final`. Copying a derived object into a base object by value **slices** it.
+- **Initialisation order is declaration order**, not the order in the member-initialiser list. Above, if `data_` were declared before `rows_`, it would be built from uninitialised values. Compile with `-Wall` (`-Wreorder`) and keep both orders the same.
+- Initialise in the list, not by assignment in the body: members are already default-constructed by the time the body runs, so assignment does the work twice and doesn't work at all for references, `const` members and types without a default constructor.
+- Mark single-argument constructors **`explicit`** unless implicit conversion is the point (`std::string` from `const char*`). Otherwise `void f(Tile); f(16);` compiles.
 
-### 5. Standard RAII types
-`std::unique_ptr` (exclusive ownership), `std::shared_ptr` (shared, reference-counted), `std::lock_guard`/`std::scoped_lock` (mutexes), `std::vector`/`std::string` (memory), `std::fstream`, `std::jthread`.
+### 2. RAII
 
-### Running example
-In the GEMM lab, packed A/B buffers and timing scopes are natural RAII objects: a `std::vector<float>` for packed panels (rule of 0) and a scope timer that prints elapsed time in its destructor. On an accelerator, the `DeviceBuffer` above wraps device allocation so a failed kernel launch can't leak memory.
+```cpp
+class DeviceBuffer {                       // RAII for an accelerator allocation
+ public:
+  DeviceBuffer() = default;
+  explicit DeviceBuffer(size_t bytes) : ptr_(dev_alloc(bytes)), size_(bytes) {}
+  ~DeviceBuffer() { reset(); }
+
+  DeviceBuffer(const DeviceBuffer&) = delete;              // copying would double-free
+  DeviceBuffer& operator=(const DeviceBuffer&) = delete;
+
+  DeviceBuffer(DeviceBuffer&& o) noexcept                  // steal, leave o empty
+      : ptr_(std::exchange(o.ptr_, nullptr)), size_(std::exchange(o.size_, 0)) {}
+  DeviceBuffer& operator=(DeviceBuffer&& o) noexcept {
+    if (this != &o) {
+      reset();                                             // release what we hold
+      ptr_ = std::exchange(o.ptr_, nullptr);
+      size_ = std::exchange(o.size_, 0);
+    }
+    return *this;
+  }
+
+  void* get() const noexcept { return ptr_; }
+  explicit operator bool() const noexcept { return ptr_ != nullptr; }
+ private:
+  void reset() noexcept { if (ptr_) { dev_free(ptr_); ptr_ = nullptr; size_ = 0; } }
+  void* ptr_ = nullptr;
+  size_t size_ = 0;
+};
+```
+
+The design checklist for any RAII type:
+1. **Who owns it?** Exclusive ownership → move-only (like `unique_ptr`). Shared → reference counting ([smart pointers](05-smart-pointers-and-ownership.md)). Copyable → deep copy.
+2. **What is the empty state?** A moved-from or default-constructed object must be destructible and assignable (`ptr_ == nullptr`).
+3. **Can release fail?** Destructors must not throw. If release can fail meaningfully (flush, sync), add an explicit `close()` returning an error and make the destructor a best-effort fallback.
+4. **Are the moves `noexcept`?** They should be, or containers will copy (or fail to compile for move-only types).
+
+Composing RAII members gives exception safety for free:
+
+```cpp
+struct GemmBuffers {
+  DeviceBuffer a, b, c;
+  explicit GemmBuffers(size_t n) : a(n), b(n), c(n) {}  // if c's alloc throws, b and a are freed
+};
+
+struct LeakyPair {                       // DON'T: two raw resources in one class
+  void *p1, *p2;
+  LeakyPair() : p1(dev_alloc(8)), p2(dev_alloc(8)) {}   // p2 throws → p1 leaks:
+  ~LeakyPair() { dev_free(p1); dev_free(p2); }          // destructor never runs
+};
+```
+
+The lab shows both: `GemmBuffers` ends with zero live allocations after the third allocation throws; `LeakyPair` leaks one.
+
+Small RAII helpers worth knowing: a **scope guard** (`ScopeExit` that runs a lambda in its destructor, for one-off cleanup), and `std::unique_ptr` with a custom deleter for C handles (`unique_ptr<FILE, decltype(&fclose)>`).
+
+### 3. The special member functions and when they're generated
+
+The compiler can generate six members. What you declare changes what it generates:
+
+| You declare… | default ctor | destructor | copy ctor | copy assign | move ctor | move assign |
+|---|---|---|---|---|---|---|
+| nothing | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| any constructor | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| destructor | ✓ | *yours* | ✓ (deprecated) | ✓ (deprecated) | **✗** | **✗** |
+| copy ctor | ✗ | ✓ | *yours* | ✓ (deprecated) | **✗** | **✗** |
+| copy assignment | ✓ | ✓ | ✓ (deprecated) | *yours* | **✗** | **✗** |
+| move ctor | ✗ | ✓ | **deleted** | **deleted** | *yours* | ✗ |
+| move assignment | ✓ | ✓ | **deleted** | **deleted** | ✗ | *yours* |
+
+✓ = generated (defaulted), ✗ = not declared. (Table after Howard Hinnant.)
+
+The row that bites people is **destructor**: adding `~T() {}` (say, for logging) removes the implicit move constructor. Nothing fails to compile: `T b = std::move(a);` now picks the copy constructor, because `const T&` binds to an rvalue. The lab measures it: the same `std::move` gives one move for a rule-of-0 struct and one copy once a destructor is declared.
+
+- `= default` asks for the generated version explicitly (and documents intent). A defaulted special member can still be *trivial*; a user-provided `{}` never is, which matters for `memcpy`-ability and aggregate status ([object model](06-object-model-and-abi.md)).
+- `= delete` removes a function from use; calls fail at compile time. It works on any function, e.g. `void f(double) = delete;` to block implicit conversions.
+- A generated member is defined as deleted if a member or base can't do it (a class with a `unique_ptr` member has a deleted copy constructor).
+
+### 4. Rule of 0, 3 and 5
+
+- **Rule of 0 (default choice):** hold resources only through RAII members (`std::vector`, `std::unique_ptr`, your `DeviceBuffer`) and declare none of the six. The generated members are correct and `noexcept` where possible.
+- **Rule of 3 (C++98):** if you need a custom destructor, copy constructor or copy assignment, you need all three.
+- **Rule of 5 (C++11):** add move constructor and move assignment, `noexcept`. If you write any of the five, write (or `= default`/`= delete`) all five so nothing is silently suppressed.
+
+**Copy-and-swap** writes a correct copy assignment with the strong guarantee in two lines:
+
+```cpp
+class Blob {
+ public:
+  Blob(const Blob& o);                                 // deep copy
+  Blob& operator=(Blob o) noexcept { swap(o); return *this; }   // by value!
+  void swap(Blob& o) noexcept { std::swap(data_, o.data_); std::swap(n_, o.n_); }
+  ...
+};
+```
+
+Taking the parameter by value makes the copy (or a move, if the argument is an rvalue) before entering the function, so a throwing copy leaves `*this` untouched. The swap commits, and the old state is destroyed with the parameter. Self-assignment is handled automatically. Cost: it always allocates, even when `*this` already had enough capacity to reuse, which is why `std::vector` doesn't use it.
+
+### 5. Operator overloading and comparisons
+
+| Operator | Usually | Signature |
+|---|---|---|
+| `=` `[]` `()` `->` | member (required) | `T& operator=(const T&)`, `T& operator[](std::size_t i)` |
+| `+=` `-=` … | member, returns `*this` | `T& operator+=(const T&)` |
+| `+` `-` `==` `<<` | non-member (often a hidden friend) so both operands convert | `friend T operator+(T a, const T& b) { a += b; return a; }` |
+| `<=>` | defaulted member (C++20) | `auto operator<=>(const T&) const = default;` |
+
+C++20's **three-way comparison** generates all six comparisons from one declaration:
+
+```cpp
+struct TileId {
+  int row, col;
+  auto operator<=>(const TileId&) const = default;   // memberwise, in declaration order
+};                                                    // ==, !=, <, <=, >, >= all work
+```
+
+`operator==` is generated alongside a defaulted `<=>`; `a != b` is rewritten as `!(a == b)` and `a > b` as `(a <=> b) > 0`. The return type says the ordering's strength: `std::strong_ordering` (ints), `std::weak_ordering` (case-insensitive strings), `std::partial_ordering` (floats, because of NaN).
+
+Rules: keep operators unsurprising (`+` doesn't modify its operands), give `[]` a `const` overload, and don't overload `&&`, `||` or `,` (they lose short-circuiting and sequencing).
+
+### 6. Inheritance and virtual functions
+
+```cpp
+struct Kernel {                                   // interface
+  virtual ~Kernel() = default;                    // polymorphic base: virtual dtor
+  virtual void run(Stream& s) = 0;                // pure virtual: Kernel is abstract
+  virtual std::string name() const { return "kernel"; }
+};
+struct GemmKernel final : Kernel {                // final: no further derivation
+  void run(Stream& s) override;                   // override: compiler checks the signature
+  std::string name() const override { return "gemm"; }
+};
+std::unique_ptr<Kernel> k = std::make_unique<GemmKernel>();
+k->run(s);                                        // dynamic dispatch via the vtable
+```
+
+- **Public inheritance** means "is-a" and must be substitutable (Liskov). Private inheritance means "implemented in terms of" (prefer a member). Protected is rare.
+- `virtual` dispatches on the object's **dynamic type** through its vtable ([object model](06-object-model-and-abi.md)). Non-virtual calls use the static type and can be inlined.
+- Always write **`override`**: without it, a mismatched signature (missing `const`, `int` vs `long`) silently declares a new function instead of overriding. `final` on a class or function also lets the compiler devirtualise.
+- **Virtual destructor.** Either a public virtual destructor (objects deleted polymorphically) or a protected non-virtual one (derived objects never deleted through the base: mixins, CRTP bases).
+
+Five traps, all demonstrated in the lab:
+
+```cpp
+struct Base {
+  Base() { log(name()); }                        // 1. calls Base::name, not Derived's
+  virtual const char* name() const { return "Base"; }
+  virtual int scale(int x = 1) const { return x; }
+  void f(int);
+};
+struct Derived : Base {
+  const char* name() const override { return "Derived"; }
+  int scale(int x = 100) const override { return x * 2; }
+  void f(double);                                // 3. hides Base::f(int) entirely
+};
+Base* b = new Derived;
+b->scale();         // 2. returns 2: Derived::scale with Base's default argument (1)
+Derived d; d.f(1);  // 3. calls f(double); add `using Base::f;` to bring f(int) back
+Base copy = d;      // 4. slicing: copy is a Base, its name() says "Base"
+delete b;           // 5. fine only because ~Base is virtual
+```
+
+1. **Virtual calls in constructors and destructors** go to the class whose constructor/destructor is running. While `Base()` runs, the `Derived` part doesn't exist yet, so the vptr points at `Base`'s vtable. Calling a pure virtual there is UB (usually "pure virtual method called" and abort).
+2. **Default arguments are bound statically**, from the type you call through. Don't give overrides different defaults.
+3. **Name hiding:** any member named `f` in the derived class hides *all* base overloads named `f`. Fix with `using Base::f;`.
+4. **Slicing:** copying a derived object into a base object keeps only the base part. Pass polymorphic objects by reference or pointer; make polymorphic bases non-copyable to catch it at compile time.
+5. **Missing virtual destructor:** UB on polymorphic delete.
+
+The **non-virtual interface (NVI)** pattern makes the public function non-virtual and calls a private virtual: the base can add checks, logging or timing around every override in one place.
+
+### 7. Multiple and virtual inheritance
+
+A class can have several bases; each base subobject has its own vptr. The **diamond** problem: if `Readable` and `Writable` both derive from `Device`, then `ReadWrite : Readable, Writable` contains **two** `Device` subobjects, and `rw.id` is ambiguous.
+
+```cpp
+struct Device    { int id; explicit Device(int i) : id(i) {} };
+struct Readable  : virtual Device { Readable() : Device(1) {} };
+struct Writable  : virtual Device { Writable() : Device(2) {} };
+struct ReadWrite : Readable, Writable { ReadWrite() : Device(3) {} };
+// one shared Device; rw.id == 3: the most-derived class constructs virtual bases,
+// and the Device(1)/Device(2) initialisers in the middle classes are ignored
+```
+
+Virtual inheritance shares one base subobject, at a cost: the base is found through an offset stored in the vtable, so accessing its members is an extra indirection, and the most-derived class must initialise it. In practice, use multiple inheritance for **interfaces** (abstract classes with no data) and avoid data in diamond bases.
+
+### 8. `dynamic_cast` and RTTI
+
+`dynamic_cast<Derived*>(base_ptr)` checks the dynamic type at run time: it returns `nullptr` on failure for pointers and throws `std::bad_cast` for references. It needs a polymorphic type (at least one virtual function) and RTTI. Cost: a walk of the type hierarchy using `type_info` comparisons, typically tens of nanoseconds, more with deep or multiple inheritance. Frequent downcasting usually means a missing virtual function. Codebases built with `-fno-rtti` (LLVM, many embedded) use their own `isa<>`/`dyn_cast<>` based on a kind enum stored in the object, which is a single integer compare.
+
+### 9. Standard RAII types
+
+| Resource | Type |
+|---|---|
+| exclusive heap object | `std::unique_ptr<T>` |
+| shared heap object | `std::shared_ptr<T>` |
+| dynamic array / string | `std::vector<T>`, `std::string` |
+| mutex | `std::lock_guard`, `std::scoped_lock`, `std::unique_lock` |
+| thread | `std::jthread` (joins in its destructor) |
+| file | `std::fstream` |
+| C handle | `std::unique_ptr<Handle, Deleter>` |
 
 ### 🔬 P2: Details that come up in deep rounds
-Exception safety in constructors (members already constructed are destroyed if a later one throws), function-try-blocks, `= default` vs user-provided (affects triviality and aggregate status), copy-and-swap idiom, and why `std::exchange` simplifies move operations.
+
+**Trivial vs user-provided.** `T() = default;` on first declaration keeps `T` trivially default-constructible (and an aggregate if it otherwise qualifies, though C++20 made any user-declared constructor disqualify aggregates). `T() {}` is user-provided: no longer trivial, so `std::is_trivially_copyable` and `memcpy`-based optimisations in `std::vector` may be lost, and `T t{};` no longer zero-initialises members.
+
+**Function-try-blocks.**
+```cpp
+Widget::Widget() try : buf_(alloc()) { ... }
+catch (const std::exception& e) { log(e.what()); }   // rethrown automatically
+```
+The only way to catch an exception from the member-initialiser list. You can't "recover": the object failed to construct.
+
+**Explicit object parameter (C++23, "deducing this").** `void f(this Self&& self)` lets one member template serve `const`, non-const, lvalue and rvalue calls, replaces the four-overload `operator[]` boilerplate, enables recursive lambdas and gives CRTP without templates on the class.
+
+**Move assignment and self-move.** `x = std::move(x)` must leave `x` valid. The `if (this != &o)` check in `DeviceBuffer` handles it; without it, `reset()` frees the buffer and then steals a dangling pointer from itself. The standard library only requires that self-move leaves a valid but unspecified state.
+
+**Copy elision interacts with RAII.** Returning a move-only RAII type by value (`return DeviceBuffer(n);`) works even without a move constructor in C++17, because a prvalue initialises the result directly ([value categories](04-value-categories-and-move.md)). `return local;` needs a move constructor (or NRVO).
+
+**Ref-qualified members.** `std::vector<int> data() &&;` can be called only on rvalues, so a getter can move its member out of a temporary instead of copying (`make_tile().data()`).
 
 ## In my work
 
+Accelerator runtimes are a showcase for RAII:
+- **Device buffers** (`xrt::bo`-style objects): allocated in the constructor, freed in the destructor, move-only or reference-counted. A failed kernel launch can't leak device memory because the buffer is freed on unwind.
+- **Kernel and context handles:** a hardware context must outlive every buffer and run created from it. Encode this by having each child hold a `shared_ptr` to its context (shared ownership of the parent), so destruction order is correct by construction.
+- **Locks and profiling scopes:** `std::scoped_lock` around command-queue submission; a scope timer that records elapsed time in its destructor around each phase (pack, DMA, run, sync).
+- **Compiler code:** MLIR's `OpBuilder::InsertionGuard` restores the builder's insertion point in its destructor, a scope guard you use in almost every rewrite pattern.
+
 Prompts:
-- Which runtime objects in an accelerator stack (buffer objects, kernels, contexts, command queues) should be RAII types, and which need shared ownership?
-- How would you wrap an XRT-style buffer so it can't outlive its device context?
+- Which runtime objects should be move-only (buffer, run handle) and which shared (context, device)? What breaks if a buffer outlives its device?
+- How would you make it impossible to call `sync()` on a moved-from buffer? (Hint: check in debug builds, or design the API so the moved-from state can't be reached.)
 
 ## Across the industry
 
-| | C++ RAII | Rust | Go / Java | C |
+| | C++ RAII | Rust | Go / Java / Python | C |
 |---|---|---|---|---|
-| Cleanup | destructors, deterministic | Drop, deterministic, ownership enforced | GC + defer / try-with-resources | manual, goto cleanup |
+| Cleanup | destructors, deterministic, scope-based | `Drop`, deterministic, ownership enforced by the compiler | GC for memory; `defer` / try-with-resources / `with` for other resources | manual, `goto cleanup` |
+| Moved-from object | valid but unspecified, destructor still runs | unusable (compile error), no destructor | n/a | n/a |
+| Polymorphism | virtual functions, vtable per class | trait objects (`dyn Trait`), vtable in the fat pointer | interfaces / virtual by default | function-pointer tables by hand |
 
 ## Gotchas
 
 - **Missing virtual destructor** in a polymorphic base.
-- **Defining a destructor and losing implicit moves** (copies happen silently).
-- **Self-assignment** in hand-written assignment operators.
-- **Throwing from destructors** (they're noexcept by default; throwing terminates).
+- **Declaring a destructor (even empty) removes implicit moves**: moves silently become copies.
+- **Initialiser list order ≠ initialisation order.**
+- **Self-assignment** in hand-written copy/move assignment.
+- **Throwing from a destructor** terminates (destructors are `noexcept`).
+- **Two raw resources in one class**: the first leaks if the second acquisition throws.
+- **Calling virtual functions in constructors/destructors** doesn't reach the derived override.
+- **Different default arguments** in an override.
+- **Name hiding** of base overloads.
+- **Slicing** when passing polymorphic objects by value.
+- **Missing `override`**: a typo creates a new virtual instead of overriding.
+
+## Lab
+
+[`labs/cpp/03_classes_and_raii.cpp`](../labs/cpp/03_classes_and_raii.cpp) uses a counting fake device allocator to prove there are no leaks (and one leak in `LeakyPair`), and checks initialisation order, the silent copy caused by a destructor, copy-and-swap, constructor-time dispatch, default arguments, name hiding, slicing, `dynamic_cast`, the diamond and `<=>`.
+
+Predict before running:
+1. Add `~Plain() = default;` to `Plain`. Does `std::move` still move the `Counted` member, or copy it? (`= default` still counts as user-declared. Check your answer.)
+2. Remove `noexcept` from `DeviceBuffer`'s move constructor and put buffers in a `std::vector`. Does it compile? Why is that different from the copyable `Elem` in lab 02?
+3. Remove `if (this != &o)` and run `b = std::move(b);` under ASan.
 
 ## Recall
 - Q:: When does the compiler NOT generate a move constructor? ;; A:: When the class has a user-declared copy constructor, copy assignment, move assignment or destructor.
-- Q:: What is object slicing? ;; A:: Copying a derived object into a base object by value keeps only the base part; the derived data and dynamic type are lost.
-- Q:: In what order are members destroyed? ;; A:: In reverse order of construction: the destructor body runs, then members in reverse declaration order, then base classes in reverse order.
-- Q:: What happens when a constructor calls a virtual function? ;; A:: It dispatches to the version in the class being constructed, not to an override in a more-derived class.
-- Q:: Name three standard RAII types. ;; A:: std::unique_ptr, std::lock_guard / std::scoped_lock, std::vector (also std::fstream, std::jthread).
-- Q:: What does `= delete` on the copy constructor express? ;; A:: The type is non-copyable; any attempt to copy it fails to compile (e.g. unique_ptr, mutex).
+- Q:: `struct S { std::vector<int> v; ~S() {} }; S b = std::move(a);` — move or copy? ;; A:: Copy: the user-declared destructor suppresses the implicit move constructor, and the copy constructor binds the rvalue.
+- Q:: In what order are members initialised? ;; A:: In declaration order, regardless of the member-initialiser list order; destroyed in reverse.
+- Q:: What happens if a constructor throws halfway? ;; A:: Already-constructed members and bases are destroyed in reverse order; the destructor of the object itself does not run.
+- Q:: State the rule of 0. ;; A:: Hold resources only in RAII members and declare none of the special members; the generated ones are correct.
+- Q:: Why does copy-and-swap take its parameter by value? ;; A:: The copy (or move) happens before the function body, so a throwing copy leaves *this untouched; the noexcept swap then commits, and self-assignment works.
+- Q:: What happens when a constructor calls a virtual function? ;; A:: It dispatches to the version in the class being constructed, not to a more-derived override.
+- Q:: `Base* b = new Derived; b->scale();` with `Base::scale(int x = 1)` and `Derived::scale(int x = 100)` returning x*2 — result? ;; A:: 2: Derived's body runs (dynamic dispatch) with Base's default argument (bound statically).
+- Q:: Derived declares `f(double)`; Base has `f(int)`. What does `d.f(1)` call? ;; A:: Derived::f(double): the derived name hides all base overloads named f. Fix with `using Base::f;`.
+- Q:: What is object slicing? ;; A:: Copying a derived object into a base object by value keeps only the base part; derived data and dynamic type are lost.
+- Q:: In a diamond with virtual inheritance, who constructs the shared base? ;; A:: The most-derived class; the intermediate classes' initialisers for it are ignored.
+- Q:: What does dynamic_cast return on failure? ;; A:: nullptr for pointers; throws std::bad_cast for references. It needs a polymorphic type and RTTI.
+- Q:: What does `auto operator<=>(const T&) const = default;` give you? ;; A:: Memberwise three-way comparison in declaration order, plus a defaulted operator==, so all six comparison operators work.
+- Q:: Two options for a base class destructor? ;; A:: Public and virtual (deleted polymorphically) or protected and non-virtual (never deleted through the base).
 
 ## You can now…
-- [ ] Write an RAII wrapper with correct copy/move semantics.
-- [ ] Explain when the compiler generates each special member.
-- [ ] Apply the rule of 0, 3 and 5.
-- [ ] Explain virtual destructors, override/final and slicing.
+- [ ] Write a move-only RAII wrapper with correct, noexcept moves and a safe empty state
+- [ ] State which special members the compiler generates for any combination of user declarations
+- [ ] Apply the rule of 0/3/5 and write copy-and-swap
+- [ ] Explain initialisation order and constructor failure
+- [ ] Overload operators idiomatically and use defaulted `<=>`
+- [ ] Explain virtual dispatch, override/final, the five inheritance traps and the virtual destructor rule
+- [ ] Explain the diamond, virtual inheritance and dynamic_cast's cost
 
 ## References
-- B. Stroustrup, *A Tour of C++* (3rd ed.), resource management chapter.
-- C++ Core Guidelines: C.20–C.22 (rule of zero/five), C.35 (virtual destructors).
-- cppreference.com: rule of three/five/zero.
+- B. Stroustrup, *A Tour of C++* (3rd ed.), chapters 5–6 (classes, essential operations)
+- C++ Core Guidelines: C.20–C.22 (rule of zero/five), C.35 (base destructors), C.82 (no virtual calls in constructors)
+- H. Hinnant, "Everything You Ever Wanted to Know About Move Semantics" (special-member table), ACCU 2014

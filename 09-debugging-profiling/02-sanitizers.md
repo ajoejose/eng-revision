@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Sanitizers
 
-> **Prereqs:** [gdb](01-gdb.md), [UB and performance](../06-cpp/13-undefined-behaviour-and-performance.md) · **Home of:** sanitizers · **Used by:** [valgrind](03-valgrind.md), [accelerator debugging](08-accelerator-debugging.md)
+> **Prereqs:** [gdb](01-gdb.md), [UB and performance](../06-cpp/14-undefined-behaviour-and-performance.md) · **Home of:** sanitizers · **Used by:** [valgrind](03-valgrind.md), [accelerator debugging](08-accelerator-debugging.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->

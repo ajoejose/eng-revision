@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Deadlocks
 
-> **Prereqs:** [atomics and synchronisation](04-atomics-and-synchronization.md) · **Home of:** deadlocks and priority inversion · **Used by:** [concurrency library](../06-cpp/10-concurrency-library.md), [runbook: NPU hang](../16-production-engineering/08-runbook-npu-hang.md)
+> **Prereqs:** [atomics and synchronisation](04-atomics-and-synchronization.md) · **Home of:** deadlocks and priority inversion · **Used by:** [concurrency library](../06-cpp/11-concurrency-library.md), [runbook: NPU hang](../16-production-engineering/08-runbook-npu-hang.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->

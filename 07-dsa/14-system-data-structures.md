@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Systems data structures
 
-> **Prereqs:** [linked lists](06-linked-lists.md), [hashing](05-hashing.md), [C++ memory model](../06-cpp/09-memory-model-and-atomics.md) · **Home of:** systems data structures · **Used by:** [systems coding bank](../18-interview/04-systems-coding-bank.md), runtimes and drivers
+> **Prereqs:** [linked lists](06-linked-lists.md), [hashing](05-hashing.md), [C++ memory model](../06-cpp/10-memory-model-and-atomics.md) · **Home of:** systems data structures · **Used by:** [systems coding bank](../18-interview/04-systems-coding-bank.md), runtimes and drivers
 
 ## ⚡ 2-minute version
 <!-- p0:start -->

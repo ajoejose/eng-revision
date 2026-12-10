@@ -11,7 +11,7 @@ last_verified: null   # for industry facts
 
 # Processes and threads
 
-> **Prereqs:** [OS basics](01-os-basics.md) · **Home of:** processes and threads · **Used by:** [scheduling](03-scheduling.md), [IPC](09-ipc.md), [concurrency library](../06-cpp/10-concurrency-library.md)
+> **Prereqs:** [OS basics](01-os-basics.md) · **Home of:** processes and threads · **Used by:** [scheduling](03-scheduling.md), [IPC](09-ipc.md), [concurrency library](../06-cpp/11-concurrency-library.md)
 
 ## ⚡ 2-minute version
 <!-- p0:start -->
